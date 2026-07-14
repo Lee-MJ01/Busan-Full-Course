@@ -1,4 +1,6 @@
-const API_BASE_URL = "http://127.0.0.1:8000";
+// vite dev 프록시(/api -> localhost:8000)를 타도록 상대경로 기본값 사용.
+// 배포 시 VITE_API_BASE_URL로 백엔드 오리진을 지정.
+const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || "";
 
 
 export async function searchPlaces({

@@ -15,18 +15,3 @@ const CATEGORY_MAP = Object.fromEntries(CATEGORIES.map((c) => [c.id, c]))
 export function getCategory(id) {
   return CATEGORY_MAP[id] || { id, label: id, icon: '•', color: '#6B7280', bg: '#EEF1F4' }
 }
-
-// data/tourism_codes.py CONTENT_TYPE_CODES 와 동일 (TourAPI contentTypeId -> 카테고리)
-export const CONTENT_TYPE_ID_TO_CATEGORY = {
-  12: '관광지',
-  14: '문화시설',
-  15: '축제공연행사',
-  25: '여행코스',
-  28: '레포츠',
-  32: '숙박',
-  38: '쇼핑',
-}
-
-export function getCategoryByContentTypeId(contentTypeId) {
-  return CONTENT_TYPE_ID_TO_CATEGORY[Number(contentTypeId)]
-}

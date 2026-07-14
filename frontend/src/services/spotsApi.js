@@ -1,45 +1,32 @@
-// 팀 API 명세서 기준: GET /api/locations, /api/locations/{id}, /api/locations/search
-// 백엔드 아직 배포 전이라 실패 시 호출부에서 에러를 잡아 안내 UI를 보여줘야 함.
+// place 브랜치에서 병합된 실제 백엔드 API(GET /api/places) 위에 얹는 얇은 어댑터.
+// 우리 UI 컴포넌트가 기대하는 정규화된 스팟 모양으로 변환만 담당.
 
-import { getCategoryByContentTypeId } from '@/constants/categories'
+import { getPlace, searchPlaces } from '@/api/places'
 
-const BASE = import.meta.env.VITE_API_BASE_URL || '/api'
-
-function normalizeLocation(loc) {
-  const contentTypeId = loc.contentTypeId ?? loc.content_type_id
+function normalize(place) {
   return {
-    id: loc.id ?? loc.contentId ?? loc.content_id,
-    contentId: String(loc.contentId ?? loc.content_id ?? loc.id ?? ''),
-    title: loc.title,
-    category: getCategoryByContentTypeId(contentTypeId) || loc.category || '관광지',
-    address: loc.address || [loc.address1, loc.address2].filter(Boolean).join(' '),
-    latitude: loc.latitude,
-    longitude: loc.longitude,
-    image: loc.thumbnail || loc.thumbnailSmall || loc.image || null,
+    id: place.content_id,
+    contentId: place.content_id,
+    title: place.title,
+    category: place.category,
+    contentTypeId: place.content_type_id,
+    district: place.district,
+    address: place.address,
+    latitude: place.latitude,
+    longitude: place.longitude,
+    image: place.thumbnail_url || place.image_url || null,
   }
 }
 
-async function parseOrThrow(res, fallbackMessage) {
-  if (!res.ok) {
-    throw new Error(`${fallbackMessage} (${res.status})`)
-  }
-  return res.json()
-}
-
-export async function getSpots({ page = 1, size = 200 } = {}) {
-  const res = await fetch(`${BASE}/locations?page=${page}&size=${size}`)
-  const body = await parseOrThrow(res, '관광지 목록을 불러오지 못했습니다.')
-  return (body.locations || []).map(normalizeLocation)
+export async function getSpots({ category, keyword } = {}) {
+  const { items } = await searchPlaces({ category, keyword, limit: 100 })
+  return items.map(normalize)
 }
 
 export async function searchSpots(keyword) {
-  const res = await fetch(`${BASE}/locations/search?keyword=${encodeURIComponent(keyword)}`)
-  const body = await parseOrThrow(res, '검색에 실패했습니다.')
-  return (body.locations || []).map(normalizeLocation)
+  return getSpots({ keyword })
 }
 
-export async function getSpot(id) {
-  const res = await fetch(`${BASE}/locations/${id}`)
-  const body = await parseOrThrow(res, '상세 정보를 불러오지 못했습니다.')
-  return normalizeLocation(body)
+export async function getSpot(contentId) {
+  return normalize(await getPlace(contentId))
 }
