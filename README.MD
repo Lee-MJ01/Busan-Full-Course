@@ -69,7 +69,7 @@ npm run dev
 |---|---|---|
 | GET | `/health` | 서버 상태 확인 |
 | GET | `/api/places` | 장소 검색 및 필터링 |
-| GET | `/api/places/{content_id}` | 장소 상세 조회 |
+| GET | `/api/places/{content_id}` | 장소 상세 조회(범위 검색 포함) |
 | GET | `/api/posts` | 게시글 목록 조회 |
 | GET | `/api/posts/{post_id}` | 게시글 상세 조회 |
 | POST | `/api/posts` | 게시글 생성 |
