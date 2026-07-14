@@ -1,34 +1,55 @@
-import { ref, watch } from 'vue'
+import { ref } from 'vue'
+import {
+  addPlaceToPlan,
+  createPlan,
+  deletePlan,
+  getPlan,
+  removePlaceFromPlan,
+  reorderPlanItems,
+} from '@/services/travelPlanStorage'
 
-const STORAGE_KEY = 'Busan Full-Course_travel_plan'
+// place 브랜치의 sessionStorage 여행 계획 저장소는 이름 있는 다중 계획을 지원하지만,
+// 현재 UI는 계획 1개만 다루므로 고정 이름 하나로 감싼다.
+const PLAN_NAME = 'LocalHub 여행 계획'
 
-function load() {
-  try {
-    const raw = localStorage.getItem(STORAGE_KEY)
-    return raw ? JSON.parse(raw) : []
-  } catch {
-    return []
-  }
+function ensurePlan() {
+  return getPlan(PLAN_NAME) || createPlan(PLAN_NAME)
 }
 
-const plan = ref(load())
+// travelPlanStorage 아이템은 contentId를 키로 쓰므로, 우리 컴포넌트가 기대하는 id 별칭을 붙인다.
+function withIdAlias(storedPlan) {
+  return storedPlan.items.map((item) => ({ ...item, id: item.contentId }))
+}
 
-watch(
-  plan,
-  (value) => {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(value))
-  },
-  { deep: true },
-)
+function stripIdAlias(items) {
+  return items.map(({ id, ...rest }) => rest)
+}
+
+const plan = ref(withIdAlias(ensurePlan()))
 
 export function useTravelPlan() {
   function addSpot(spot) {
-    if (plan.value.some((s) => s.id === spot.id)) return
-    plan.value.push(spot)
+    try {
+      const updated = addPlaceToPlan(PLAN_NAME, {
+        content_id: spot.contentId || spot.id,
+        title: spot.title,
+        category: spot.category,
+        content_type_id: spot.contentTypeId,
+        content_type_name: spot.category,
+        district: spot.district,
+        address: spot.address,
+        latitude: spot.latitude,
+        longitude: spot.longitude,
+        thumbnail_url: spot.image,
+      })
+      plan.value = withIdAlias(updated)
+    } catch (e) {
+      console.error(e)
+    }
   }
 
   function removeSpot(id) {
-    plan.value = plan.value.filter((s) => s.id !== id)
+    plan.value = withIdAlias(removePlaceFromPlan(PLAN_NAME, id))
   }
 
   function moveSpot(fromIndex, toIndex) {
@@ -36,7 +57,7 @@ export function useTravelPlan() {
     const items = [...plan.value]
     const [moved] = items.splice(fromIndex, 1)
     items.splice(toIndex, 0, moved)
-    plan.value = items
+    plan.value = withIdAlias(reorderPlanItems(PLAN_NAME, stripIdAlias(items)))
   }
 
   function isInPlan(id) {
@@ -44,7 +65,8 @@ export function useTravelPlan() {
   }
 
   function clearPlan() {
-    plan.value = []
+    deletePlan(PLAN_NAME)
+    plan.value = withIdAlias(createPlan(PLAN_NAME))
   }
 
   return { plan, addSpot, removeSpot, moveSpot, isInPlan, clearPlan }
