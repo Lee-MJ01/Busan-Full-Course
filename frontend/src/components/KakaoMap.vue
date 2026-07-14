@@ -11,30 +11,41 @@ import { loadKakaoMap } from '../utils/kakaoMapLoader'
 const props = defineProps({
   center: {
     type: Object,
-    default: () => ({ lat: 35.1796, lng: 129.0756 })
+    default: () => ({ lat: 35.1796, lng: 129.0756 }),
   },
   zoom: {
     type: Number,
-    default: 5
+    default: 8,
   },
   spots: {
     type: Array,
-    default: () => []
+    default: () => [],
   },
   route: {
     type: Object,
-    default: () => null
-  }
+    default: () => null,
+  },
+  // true 면 1,2,3 순번 배지 마커로 표시 (여행 계획 화면용)
+  numbered: {
+    type: Boolean,
+    default: false,
+  },
 })
 
+const emit = defineEmits(['spot-click'])
+
 const mapContainer = ref(null)
+let kakaoSdk = null
 let map = null
 let markers = []
+let overlays = []
 let polyline = null
 
 function clearMap() {
-  markers.forEach(marker => marker.setMap(null))
+  markers.forEach((marker) => marker.setMap(null))
   markers = []
+  overlays.forEach((overlay) => overlay.setMap(null))
+  overlays = []
   if (polyline) {
     polyline.setMap(null)
     polyline = null
@@ -42,32 +53,51 @@ function clearMap() {
 }
 
 function renderMarkers() {
-  props.spots.forEach(spot => {
-    const marker = new kakao.maps.Marker({
-      position: new kakao.maps.LatLng(spot.latitude, spot.longitude),
-      map
-    })
-    const infowindow = new kakao.maps.InfoWindow({
-      content: `<div style="padding:8px;">${spot.order ? `${spot.order}. ` : ''}${spot.title}</div>`
-    })
-    kakao.maps.event.addListener(marker, 'click', () => {
-      infowindow.open(map, marker)
-    })
+  const kakao = kakaoSdk
+  props.spots.forEach((spot, index) => {
+    const position = new kakao.maps.LatLng(spot.latitude, spot.longitude)
+
+    if (props.numbered) {
+      const el = document.createElement('div')
+      el.className = 'spot-badge'
+      el.textContent = String(index + 1)
+      const overlay = new kakao.maps.CustomOverlay({
+        map,
+        position,
+        content: el,
+        yAnchor: 0.5,
+        xAnchor: 0.5,
+      })
+      el.addEventListener('click', () => emit('spot-click', spot))
+      overlays.push(overlay)
+      return
+    }
+
+    const marker = new kakao.maps.Marker({ position, map })
+    kakao.maps.event.addListener(marker, 'click', () => emit('spot-click', spot))
     markers.push(marker)
   })
 }
 
 function renderRoute() {
-  const coords = props.route?.coordinates?.map(([lng, lat]) => new kakao.maps.LatLng(lat, lng))
+  const kakao = kakaoSdk
+  let coords
+
+  if (props.route?.coordinates?.length) {
+    coords = props.route.coordinates.map(([lng, lat]) => new kakao.maps.LatLng(lat, lng))
+  } else if (props.numbered && props.spots.length >= 2) {
+    coords = props.spots.map((spot) => new kakao.maps.LatLng(spot.latitude, spot.longitude))
+  }
+
   if (!coords || coords.length < 2) return
 
   polyline = new kakao.maps.Polyline({
     map,
     path: coords,
-    strokeWeight: 5,
-    strokeColor: '#ff0000',
-    strokeOpacity: 0.8,
-    strokeStyle: 'solid'
+    strokeWeight: 3,
+    strokeColor: '#e8804f',
+    strokeOpacity: 0.9,
+    strokeStyle: 'shortdash',
   })
 }
 
@@ -77,17 +107,18 @@ function updateMap() {
   renderMarkers()
   renderRoute()
   if (props.spots.length > 0) {
-    const first = props.spots[0]
-    map.setCenter(new kakao.maps.LatLng(first.latitude, first.longitude))
+    const bounds = new kakaoSdk.maps.LatLngBounds()
+    props.spots.forEach((spot) => bounds.extend(new kakaoSdk.maps.LatLng(spot.latitude, spot.longitude)))
+    map.setBounds(bounds)
   }
 }
 
 onMounted(async () => {
   try {
-    const kakao = await loadKakaoMap()
-    map = new kakao.maps.Map(mapContainer.value, {
-      center: new kakao.maps.LatLng(props.center.lat, props.center.lng),
-      level: props.zoom
+    kakaoSdk = await loadKakaoMap()
+    map = new kakaoSdk.maps.Map(mapContainer.value, {
+      center: new kakaoSdk.maps.LatLng(props.center.lat, props.center.lng),
+      level: props.zoom,
     })
     updateMap()
   } catch (error) {
@@ -100,7 +131,7 @@ watch(
   () => {
     updateMap()
   },
-  { deep: true }
+  { deep: true },
 )
 </script>
 
@@ -113,5 +144,23 @@ watch(
   width: 100%;
   height: 100%;
   min-height: 400px;
+}
+</style>
+
+<style>
+.spot-badge {
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: var(--primary, #1c7a93);
+  color: #fff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.78rem;
+  font-weight: 700;
+  border: 2px solid #fff;
+  box-shadow: 0 2px 6px rgba(11, 18, 32, 0.25);
+  cursor: pointer;
 }
 </style>
