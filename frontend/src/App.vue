@@ -1,41 +1,21 @@
-<script setup>
-import { ref } from 'vue'
-import KakaoMap from './components/KakaoMap.vue'
-
-const plan = ref({
-  spots: [
-    { id: '1', title: '해운대', latitude: 35.1580, longitude: 129.1600, order: 1 },
-    { id: '2', title: '광안리', latitude: 35.1577, longitude: 129.1185, order: 2 }
-  ],
-  route: {
-    type: 'LineString',
-    coordinates: [
-      [129.1600, 35.1580],
-      [129.1185, 35.1577]
-    ]
-  }
-})
-</script>
-
 <template>
-  <div class="app-shell">
-    <section class="map-pane">
-      <KakaoMap :spots="plan.spots" :route="plan.route" />
-    </section>
+  <div id="app">
+    <Header />
+    <router-view />
+    <Footer />
+    <ChatWidget />
   </div>
 </template>
 
+<script setup>
+import Header from './components/Header.vue'
+import Footer from './components/Footer.vue'
+import ChatWidget from './components/ChatWidget.vue'
+</script>
+
 <style>
-html, body, #app {
-  height: 100%;
-  margin: 0;
-}
-.app-shell {
-  height: 100vh;
-  display: flex;
-  flex-direction: column;
-}
-.map-pane {
+/* 전역 스타일은 이미 src/style.css에 있으므로 필요시 여기에 추가 */
+main {
   flex: 1;
 }
 </style>

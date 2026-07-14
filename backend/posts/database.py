@@ -9,8 +9,8 @@ from dotenv import load_dotenv
 # .env 파일 로드
 load_dotenv()
 
-# .env에서 DATABASE_URL 읽기, 기본값: sqlite:///./localhub.db
-DATABASE_URL = os.getenv("DATABASE_URL", "sqlite:///./localhub.db")
+# .env에서 DATABASE_URL 읽기, 기본값: sqlite:///./Busan Full-Course.db
+DATABASE_URL = os.getenv("DATABASE_URL", "sqlite:///./Busan Full-Course.db")
 
 # SQLite 연결 설정 (check_same_thread=False는 SQLite의 멀티스레드 제약 해제)
 engine = create_engine(
