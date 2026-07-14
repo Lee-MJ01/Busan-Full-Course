@@ -4,6 +4,7 @@
 from fastapi import FastAPI, Depends, HTTPException, Query
 from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy.orm import Session
+from app.routers.places import router as places_router
 import sys
 from pathlib import Path
 
@@ -24,6 +25,7 @@ app = FastAPI(
     version="0.1.0"
 )
 
+
 # CORS 미들웨어 설정
 # 개발 환경: "*" 허용
 # 배포 환경: Netlify, Render 도메인 지정
@@ -34,6 +36,8 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+app.include_router(places_router)
 
 
 @app.get("/api/posts", response_model=list[PostListResponse])
@@ -164,3 +168,9 @@ def delete_post(post_id: int, delete_data: PostDelete, db: Session = Depends(get
 def root():
     """헬스 체크"""
     return {"message": "Busan Full Course 익명 게시판 API 실행 중"}
+
+@app.get("/health")
+def health_check() -> dict[str, str]:
+    return {
+        "status": "ok",
+    }
