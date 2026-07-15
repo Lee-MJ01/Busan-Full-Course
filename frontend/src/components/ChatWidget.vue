@@ -13,32 +13,43 @@
           </div>
 
           <template v-for="(m, i) in messages" :key="i">
-            <!-- ① 결과 안내 + 다음 동작 유도 메시지 -->
-            <div v-if="m.kind !== 'result'" class="bubble" :class="m.role === 'user' ? 'user' : 'bot'">
-              {{ m.text }}
-            </div>
-
-            <!-- ② 조건에 맞는 장소 정보 (백엔드 recommendations 연동 시 채워짐) -->
-            <div v-else class="result-block">
-              <div class="result-header">📍 추천 장소 {{ m.recommendations.length }}곳</div>
+            <!-- ② 조건에 맞는 장소 정보 (nearby_place / nearby_festival / district_place) -->
+            <div v-if="m.kind === 'result'" class="result-block">
+              <div class="result-header">📍 추천 장소 {{ m.places.length }}곳</div>
               <div class="result-cards">
-                <div v-for="r in m.recommendations" :key="r.content_id" class="result-card">
+                <div v-for="p in m.places" :key="p.content_id" class="result-card">
                   <div class="result-card-top">
-                    <strong>{{ r.title }}</strong>
-                    <CategoryBadge v-if="r.category" :category="r.category" />
+                    <strong>{{ p.title }}</strong>
+                    <CategoryBadge v-if="p.category" :category="p.category" />
                   </div>
-                  <div v-if="r.address" class="result-address">{{ r.address }}</div>
-                  <div v-if="r.event_start_date" class="result-dates">
-                    📅 {{ formatEventDates(r.event_start_date, r.event_end_date) }}
-                  </div>
+                  <div v-if="p.address" class="result-address">{{ p.address }}</div>
                   <button
                     class="btn btn-sm result-add-btn"
-                    :class="isInPlan(r.content_id) ? 'btn-outline added' : 'btn-primary'"
+                    :class="isInPlan(p.content_id) ? 'btn-outline added' : 'btn-primary'"
                     type="button"
-                    @click="handleAddRecommendation(r)"
-                  >{{ isInPlan(r.content_id) ? '✓ 여행 계획에 추가됨' : '+ 여행 계획에 추가' }}</button>
+                    @click="handleAddPlace(p)"
+                  >{{ isInPlan(p.content_id) ? '✓ 여행 계획에 추가됨' : '+ 여행 계획에 추가' }}</button>
                 </div>
               </div>
+            </div>
+
+            <!-- ② 생성된 여행 일정 (travel_plan) -->
+            <div v-else-if="m.kind === 'plan'" class="result-block">
+              <div class="result-header">🗓️ {{ m.days.length }}일 일정이 만들어졌어요</div>
+              <div class="plan-days">
+                <div v-for="day in m.days" :key="day.day" class="plan-day">
+                  <span class="plan-day-badge">Day {{ day.day }}</span>
+                  <span class="plan-day-places">{{ day.places.map((p) => p.title).join(' → ') }}</span>
+                </div>
+              </div>
+              <button class="btn btn-primary btn-sm result-add-btn" type="button" @click="handleViewPlan(m.days)">
+                생성된 계획 보기 →
+              </button>
+            </div>
+
+            <!-- ① 결과 안내 + 다음 동작 유도 메시지 -->
+            <div v-else class="bubble" :class="m.role === 'user' ? 'user' : 'bot'">
+              {{ m.text }}
             </div>
           </template>
 
@@ -57,18 +68,6 @@
             >{{ intent.icon }} {{ intent.label }}</button>
           </div>
 
-          <div v-else-if="step === 'duration'" class="quick-replies">
-            <button
-              v-for="duration in ITINERARY_DURATIONS"
-              :key="duration"
-              class="quick-btn"
-              type="button"
-              :disabled="sending"
-              @click="pickDuration(duration)"
-            >{{ duration }}</button>
-            <button class="quick-btn ghost" type="button" :disabled="sending" @click="backToMenu">← 취소</button>
-          </div>
-
           <div v-else-if="step === 'district'" class="quick-replies district-grid">
             <button
               v-for="district in BUSAN_DISTRICTS"
@@ -81,13 +80,13 @@
             <button class="quick-btn ghost" type="button" :disabled="sending" @click="backToMenu">← 취소</button>
           </div>
 
-          <form v-else-if="step === 'keyword'" class="chat-input" @submit.prevent="submitKeyword">
+          <form v-else-if="step === 'freeform'" class="chat-input" @submit.prevent="submitFreeform">
             <button class="icon-back" type="button" title="취소" :disabled="sending" @click="backToMenu">←</button>
             <input
               v-model="draft"
               class="input"
               type="text"
-              :placeholder="keywordPlaceholder"
+              :placeholder="freeformPlaceholder"
               :disabled="sending"
             />
             <button class="btn btn-primary btn-sm" type="submit" :disabled="sending || !draft.trim()">전송</button>
@@ -102,14 +101,15 @@
 
 <script setup>
 import { computed, nextTick, ref } from 'vue'
+import { useRouter } from 'vue-router'
 import CategoryBadge from '@/components/CategoryBadge.vue'
 import { sendChatMessage } from '@/services/chatApi'
-import { CHAT_INTENTS, ITINERARY_DURATIONS } from '@/constants/chatIntents'
+import { CHAT_INTENTS } from '@/constants/chatIntents'
 import { BUSAN_DISTRICTS } from '@/constants/districts'
-import { formatEventDates } from '@/utils/formatEventDate'
 import { useTravelPlan } from '@/composables/useTravelPlan'
 
-const { addSpot, isInPlan } = useTravelPlan()
+const router = useRouter()
+const { addSpot, isInPlan, loadTrip } = useTravelPlan()
 
 const open = ref(false)
 const draft = ref('')
@@ -117,15 +117,23 @@ const sending = ref(false)
 const messages = ref([])
 const bodyRef = ref(null)
 
-// menu(4개 버튼) -> duration/district/keyword(세부 입력) -> 응답 후 다시 menu
+// menu(4개 버튼) -> district/freeform(세부 입력) -> 응답 후 다시 menu
 const step = ref('menu')
 const pendingIntent = ref(null)
 
-const keywordPlaceholder = computed(() => {
-  return pendingIntent.value === 'nearby_festivals'
-    ? '예: 해운대, 광안리'
-    : '예: 감천문화마을, 자갈치시장'
-})
+const FREEFORM_PROMPTS = {
+  travel_plan: '어떤 여행을 원하시는지 자유롭게 말씀해주세요. (기간, 테마, 취향 등)',
+  nearby_place: '어느 지역 근처의 관광지를 찾아드릴까요?',
+  nearby_festival: '어느 지역 근처의 축제·행사를 찾아드릴까요?',
+}
+
+const FREEFORM_PLACEHOLDERS = {
+  travel_plan: '예: 서울에서 온 커플인데 2박 3일 바다 위주로 여행하고 싶어요',
+  nearby_place: '예: 감천문화마을, 자갈치시장 근처',
+  nearby_festival: '예: 해운대, 광안리 근처',
+}
+
+const freeformPlaceholder = computed(() => FREEFORM_PLACEHOLDERS[pendingIntent.value] ?? '')
 
 async function scrollToBottom() {
   await nextTick()
@@ -137,63 +145,52 @@ function backToMenu() {
   step.value = 'menu'
 }
 
-async function pickIntent(intentId) {
+function pickIntent(intentId) {
   const intent = CHAT_INTENTS.find((i) => i.id === intentId)
-  messages.value.push({ role: 'user', text: intent.label })
-  scrollToBottom()
+  messages.value.push({ role: 'user', kind: 'text', text: intent.label })
 
-  if (intentId === 'itinerary') {
-    step.value = 'duration'
-    messages.value.push({ role: 'bot', text: '며칠 일정으로 계획해드릴까요?' })
-  } else if (intentId === 'district_attractions') {
+  if (intentId === 'district_place') {
     step.value = 'district'
-    messages.value.push({ role: 'bot', text: '어느 구의 관광지를 찾아드릴까요?' })
+    messages.value.push({ role: 'bot', kind: 'text', text: '어느 구의 관광지를 찾아드릴까요?' })
   } else {
     pendingIntent.value = intentId
-    step.value = 'keyword'
-    messages.value.push({
-      role: 'bot',
-      text: intentId === 'nearby_festivals'
-        ? '어느 지역 근처의 축제·행사를 찾아드릴까요?'
-        : '어느 지역 근처의 관광지를 찾아드릴까요?',
-    })
+    step.value = 'freeform'
+    messages.value.push({ role: 'bot', kind: 'text', text: FREEFORM_PROMPTS[intentId] })
   }
   scrollToBottom()
 }
 
-function pickDuration(duration) {
-  messages.value.push({ role: 'user', text: duration })
-  runChat('itinerary', { duration })
-}
-
 function pickDistrict(district) {
-  messages.value.push({ role: 'user', text: district.name })
-  runChat('district_attractions', { district_code: district.code, district_name: district.name })
+  messages.value.push({ role: 'user', kind: 'text', text: district.name })
+  runChat({ type: 'district_place', message: `${district.name} 관광지 추천해줘`, district: district.name })
 }
 
-function submitKeyword() {
+function submitFreeform() {
   const text = draft.value.trim()
   if (!text) return
 
-  messages.value.push({ role: 'user', text })
+  messages.value.push({ role: 'user', kind: 'text', text })
   draft.value = ''
   const intent = pendingIntent.value
   pendingIntent.value = null
-  runChat(intent, { keyword: text })
+  runChat({ type: intent, message: text })
 }
 
-async function runChat(intent, params) {
+async function runChat(payload) {
   sending.value = true
   scrollToBottom()
 
   try {
-    const res = await sendChatMessage(intent, params)
+    const res = await sendChatMessage(payload)
 
-    // ① 결과 안내 + 다음 동작 유도 메시지, ② 장소 정보 카드 — 항상 이 순서의 두 메시지로 분리해서 보여준다.
+    // ① 결과 안내 + 다음 동작 유도 메시지
     messages.value.push({ role: 'bot', kind: 'text', text: res.answer })
 
-    if (res.recommendations?.length) {
-      messages.value.push({ role: 'bot', kind: 'result', recommendations: res.recommendations })
+    // ② travel_plan은 일자별 일정(days), 나머지는 장소 목록(places)으로 채워진다.
+    if (res.type === 'travel_plan' && res.days?.length) {
+      messages.value.push({ role: 'bot', kind: 'plan', days: res.days })
+    } else if (res.places?.length) {
+      messages.value.push({ role: 'bot', kind: 'result', places: res.places })
     }
   } catch (e) {
     messages.value.push({ role: 'bot', kind: 'text', text: '챗봇이 아직 응답하지 못했어요. 잠시 후 다시 시도해주세요.' })
@@ -205,21 +202,31 @@ async function runChat(intent, params) {
   }
 }
 
-function handleAddRecommendation(rec) {
-  if (isInPlan(rec.content_id)) return
+function toSpot(place) {
+  return {
+    id: place.content_id,
+    contentId: place.content_id,
+    title: place.title,
+    category: place.category,
+    contentTypeId: place.content_type_id,
+    district: place.district,
+    address: place.address,
+    latitude: place.latitude,
+    longitude: place.longitude,
+    image: place.thumbnail_url,
+  }
+}
 
-  addSpot({
-    id: rec.content_id,
-    contentId: rec.content_id,
-    title: rec.title,
-    category: rec.category,
-    address: rec.address,
-    latitude: rec.latitude,
-    longitude: rec.longitude,
-    image: rec.thumbnail_url,
-    eventStartDate: rec.event_start_date,
-    eventEndDate: rec.event_end_date,
-  })
+function handleAddPlace(place) {
+  if (isInPlan(place.content_id)) return
+  addSpot(toSpot(place))
+}
+
+function handleViewPlan(days) {
+  const places = days.flatMap((day) => day.places)
+  loadTrip(places.map(toSpot))
+  open.value = false
+  router.push('/plan')
 }
 </script>
 
@@ -330,10 +337,26 @@ function handleAddRecommendation(rec) {
   color: var(--ink-sub);
   margin-top: 4px;
 }
-.result-dates {
-  font-size: 0.78rem;
+.plan-days {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.plan-day {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 8px 12px;
+  font-size: 0.82rem;
+}
+.plan-day-badge {
+  display: inline-block;
+  font-weight: 700;
+  color: var(--primary);
+  margin-right: 6px;
+}
+.plan-day-places {
   color: var(--ink-sub);
-  margin-top: 2px;
 }
 .result-add-btn {
   margin-top: 8px;
