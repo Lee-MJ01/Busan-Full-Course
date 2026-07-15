@@ -19,7 +19,6 @@ class OpenAIService:
             request_type
         )
 
-
         response = client.chat.completions.create(
 
             model=settings.OPENAI_MODEL,

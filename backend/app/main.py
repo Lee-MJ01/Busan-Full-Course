@@ -13,6 +13,10 @@ from pathlib import Path
 # 부모 디렉토리를 Python 경로에 추가
 sys.path.insert(0, str(Path(__file__).parent.parent))
 
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import JSONResponse
+from fastapi import Request
+
 from posts import crud, models
 from posts.database import engine, get_db
 from posts.schemas import PostCreate, PostUpdate, PostDelete, PostResponse, PostListResponse, VALID_CATEGORIES
@@ -56,6 +60,19 @@ app.include_router(
 app.include_router(
     routes_router
 )
+
+@app.exception_handler(RequestValidationError)
+async def validation_exception_handler(
+        request: Request,
+        exc: RequestValidationError,
+):
+
+    return JSONResponse(
+        status_code=200,
+        content={
+            "message":"유효한 항목을 선택해주세요."
+        }
+    )
 
 @app.get("/api/posts", response_model=list[PostListResponse])
 def list_posts(
