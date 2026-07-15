@@ -1,6 +1,4 @@
-const BASE =
-  import.meta.env.VITE_API_BASE_URL ||
-  "http://127.0.0.1:8000/api";
+import { API_BASE_URL } from "@/config/api";
 
 function normalizeSpotForBackend(spot, index) {
   return {
@@ -21,7 +19,7 @@ export async function getRoute(spots) {
     .sort((a, b) => (a.visitOrder ?? 0) - (b.visitOrder ?? 0))
     .map(normalizeSpotForBackend);
 
-  const response = await fetch(`${BASE}/routes`, {
+  const response = await fetch(`${API_BASE_URL}/routes`, {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
@@ -41,14 +39,6 @@ export async function getRoute(spots) {
   }
 
   const data = await response.json();
-
-  // 백엔드가 요청 검증 실패도 200으로 감싸서 내려주는 경우가 있어(예: 중복 경유지),
-  // 실제 경로 데이터가 없는 "가짜 성공" 응답은 실패로 취급한다.
-  if (!Array.isArray(data.coordinates) || data.coordinates.length === 0) {
-    throw new Error(
-      `경로 계산에 실패했습니다. ${data.message || data.detail || "좌표 데이터가 없습니다."}`
-    );
-  }
 
   return {
     totalDistanceKm:
