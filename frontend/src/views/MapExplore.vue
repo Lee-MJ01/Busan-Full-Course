@@ -61,6 +61,21 @@
         @action="$router.push('/plan')"
       />
     </div>
+
+    <section v-if="plan.length" class="plan-preview container">
+      <h2 class="plan-preview-title">담은 장소 {{ plan.length }}곳</h2>
+      <TransitionGroup name="plan-card" tag="div" class="plan-track">
+        <div v-for="(spot, index) in plan" :key="spot.id" class="plan-card-wrap">
+          <div class="plan-card card">
+            <button class="plan-card-remove" type="button" aria-label="삭제" @click="removeSpot(spot.id)">✕</button>
+            <CategoryBadge :category="spot.category" />
+            <strong class="plan-card-title">{{ spot.title }}</strong>
+            <span class="plan-card-address">{{ spot.address }}</span>
+          </div>
+          <span v-if="index < plan.length - 1" class="plan-arrow">→</span>
+        </div>
+      </TransitionGroup>
+    </section>
   </main>
 </template>
 
@@ -76,7 +91,7 @@ import { formatEventDates } from '@/utils/formatEventDate'
 
 const FESTIVAL_CATEGORY = '축제공연행사'
 
-const { plan, addSpot, isInPlan, clearPlan } = useTravelPlan()
+const { plan, addSpot, removeSpot, isInPlan, clearPlan } = useTravelPlan()
 
 const spots = ref([])
 const loading = ref(false)
@@ -245,6 +260,83 @@ onMounted(fetchSpots)
   transform: translateY(-6px);
 }
 
+.plan-preview {
+  padding: 28px 24px 8px;
+}
+.plan-preview-title {
+  font-size: 1rem;
+  text-align: center;
+  margin-bottom: 16px;
+}
+.plan-track {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  row-gap: 18px;
+}
+.plan-card-wrap {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.plan-card {
+  position: relative;
+  width: 168px;
+  padding: 14px 12px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+}
+.plan-card-remove {
+  position: absolute;
+  top: 6px;
+  right: 8px;
+  border: none;
+  background: transparent;
+  color: var(--ink-sub);
+  cursor: pointer;
+  font-size: 0.75rem;
+  padding: 2px;
+}
+.plan-card-remove:hover {
+  color: var(--danger);
+}
+.plan-card-title {
+  width: 100%;
+  font-size: 0.88rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.plan-card-address {
+  width: 100%;
+  font-size: 0.72rem;
+  color: var(--ink-sub);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.plan-arrow {
+  color: var(--ink-sub);
+  font-weight: 700;
+  flex-shrink: 0;
+}
+.plan-card-enter-active,
+.plan-card-leave-active {
+  transition: opacity 0.25s, transform 0.25s;
+}
+.plan-card-enter-from,
+.plan-card-leave-to {
+  opacity: 0;
+  transform: scale(0.85);
+}
+.plan-card-move {
+  transition: transform 0.25s;
+}
+
 @media (max-width: 720px) {
   .map-wrap {
     margin: 0 16px;
@@ -256,6 +348,9 @@ onMounted(fetchSpots)
   .spot-card {
     left: 14px;
     width: auto;
+  }
+  .plan-card {
+    width: 140px;
   }
 }
 </style>

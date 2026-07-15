@@ -25,8 +25,22 @@
             <div>
               <h2 class="list-title">내 여행 계획</h2>
               <p class="list-subtitle">총 {{ plan.length }}곳 · 순서를 드래그로 바꿀 수 있어요</p>
+              <p v-if="linkedTrip" class="list-linked">✎ '{{ linkedTrip.title }}' 수정 중</p>
             </div>
-            <button class="btn btn-primary btn-sm" type="button" @click="showSaveModal = true">저장하기</button>
+            <div class="save-actions">
+              <button
+                v-if="linkedTrip"
+                class="btn btn-primary btn-sm"
+                type="button"
+                @click="handleSaveChanges"
+              >변경사항 저장</button>
+              <button
+                class="btn btn-sm"
+                :class="linkedTrip ? 'btn-outline' : 'btn-primary'"
+                type="button"
+                @click="showSaveModal = true"
+              >{{ linkedTrip ? '다른 이름으로 저장' : '저장하기' }}</button>
+            </div>
           </div>
 
           <div class="route-summary card">
@@ -103,6 +117,7 @@
     <SaveTripModal
       :visible="showSaveModal"
       :spots="plan"
+      :existing-titles="savedTrips.map((t) => t.title)"
       @close="showSaveModal = false"
       @confirm="handleSaveTrip"
     />
@@ -112,7 +127,7 @@
 </template>
 
 <script setup>
-import { ref, watch } from 'vue'
+import { computed, ref, watch } from 'vue'
 import KakaoMap from '@/components/KakaoMap.vue'
 import CategoryBadge from '@/components/CategoryBadge.vue'
 import SaveTripModal from '@/components/SaveTripModal.vue'
@@ -122,8 +137,8 @@ import { useSavedTrips } from '@/composables/useSavedTrips'
 import { getOptimizedRoute } from '@/services/routesApi'
 import { formatEventDates } from '@/utils/formatEventDate'
 
-const { plan, removeSpot, moveSpot } = useTravelPlan()
-const { save: saveTrip } = useSavedTrips()
+const { plan, removeSpot, moveSpot, linkedTripId, linkToTrip } = useTravelPlan()
+const { savedTrips, save: saveTrip, updateItems } = useSavedTrips()
 
 const mobileTab = ref('list')
 const dragIndex = ref(null)
@@ -133,13 +148,32 @@ const toastVisible = ref(false)
 const toastMessage = ref('')
 let toastTimer = null
 
-function handleSaveTrip(title) {
-  saveTrip(title, plan.value)
-  showSaveModal.value = false
-  toastMessage.value = `'${title}' 계획이 저장되었어요.`
+const linkedTrip = computed(
+  () => savedTrips.value.find((trip) => trip.id === linkedTripId.value) || null,
+)
+
+function showToast(message) {
+  toastMessage.value = message
   toastVisible.value = true
   clearTimeout(toastTimer)
   toastTimer = setTimeout(() => (toastVisible.value = false), 3000)
+}
+
+function handleSaveTrip(title) {
+  try {
+    const trip = saveTrip(title, plan.value)
+    linkToTrip(trip.id)
+    showSaveModal.value = false
+    showToast(`'${title}' 계획이 저장되었어요.`)
+  } catch (e) {
+    console.error(e)
+  }
+}
+
+function handleSaveChanges() {
+  if (!linkedTripId.value) return
+  updateItems(linkedTripId.value, plan.value)
+  showToast(`'${linkedTrip.value?.title}' 계획의 변경사항이 저장되었어요.`)
 }
 
 function formatDistance(distanceMeters) {
@@ -211,6 +245,19 @@ watch(plan, fetchRoute, { immediate: true, deep: true })
   font-size: 0.8rem;
   color: var(--ink-sub);
   margin-top: 2px;
+}
+.list-linked {
+  font-size: 0.78rem;
+  color: var(--primary);
+  margin-top: 4px;
+  font-weight: 600;
+}
+.save-actions {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 6px;
+  flex-shrink: 0;
 }
 .tabs {
   display: none;

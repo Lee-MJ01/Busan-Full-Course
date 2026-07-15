@@ -12,10 +12,11 @@
         maxlength="40"
         @keyup.enter="submit"
       />
+      <p v-if="isDuplicate" class="error">이미 사용 중인 이름이에요. 다른 이름을 입력해주세요.</p>
       <p v-if="summary" class="preview">{{ summary }}</p>
       <div class="actions">
         <button class="btn btn-ghost" type="button" @click="$emit('close')">취소</button>
-        <button class="btn btn-primary" type="button" :disabled="!title.trim()" @click="submit">저장</button>
+        <button class="btn btn-primary" type="button" :disabled="!title.trim() || isDuplicate" @click="submit">저장</button>
       </div>
     </div>
   </div>
@@ -27,6 +28,7 @@ import { computed, nextTick, ref, watch } from 'vue'
 const props = defineProps({
   visible: { type: Boolean, default: false },
   spots: { type: Array, default: () => [] },
+  existingTitles: { type: Array, default: () => [] },
 })
 
 const emit = defineEmits(['confirm', 'close'])
@@ -37,6 +39,11 @@ const inputRef = ref(null)
 const summary = computed(() => {
   if (!props.spots.length) return ''
   return `${props.spots.length}곳 · ${props.spots.map((s) => s.title).join(' → ')}`
+})
+
+const isDuplicate = computed(() => {
+  const trimmed = title.value.trim()
+  return trimmed.length > 0 && props.existingTitles.includes(trimmed)
 })
 
 watch(
@@ -51,7 +58,7 @@ watch(
 )
 
 function submit() {
-  if (!title.value.trim()) return
+  if (!title.value.trim() || isDuplicate.value) return
   emit('confirm', title.value.trim())
 }
 </script>
@@ -79,6 +86,11 @@ function submit() {
 .desc {
   font-size: 0.85rem;
   margin-bottom: 14px;
+}
+.error {
+  color: var(--danger);
+  font-size: 0.82rem;
+  margin-top: 8px;
 }
 .preview {
   margin-top: 10px;

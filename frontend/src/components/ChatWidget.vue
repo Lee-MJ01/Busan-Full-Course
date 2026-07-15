@@ -184,7 +184,7 @@ async function runChat(payload) {
     const res = await sendChatMessage(payload)
 
     // ① 결과 안내 + 다음 동작 유도 메시지
-    messages.value.push({ role: 'bot', kind: 'text', text: res.answer })
+    messages.value.push({ role: 'bot', kind: 'text', text: res.message })
 
     // ② travel_plan은 일자별 일정(days), 나머지는 장소 목록(places)으로 채워진다.
     if (res.type === 'travel_plan' && res.days?.length) {

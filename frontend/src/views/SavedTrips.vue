@@ -60,7 +60,7 @@ function formatSavedDate(isoString) {
 }
 
 function loadForEdit(trip) {
-  loadTrip(trip.items)
+  loadTrip(trip.items, trip.id)
   router.push('/plan')
 }
 

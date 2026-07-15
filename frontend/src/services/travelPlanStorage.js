@@ -102,13 +102,36 @@ export function addPlaceToPlan(planName, place) {
 }
 
 
-export function replacePlanItems(planName, items) {
+export function replacePlanItems(planName, items, linkedTripId = undefined) {
   const plan = getPlan(planName) || createPlan(planName);
 
-  plan.items = items.map((item, index) => ({
+  // 챗봇이 만든 일정은 같은 장소가 다른 날짜에 중복 추천될 수 있어(같은 content_id),
+  // 여기서 한 번 걸러주지 않으면 카카오 길찾기 API가 중복 경유지로 요청 자체를 거부한다.
+  const seen = new Set();
+  const deduped = items.filter((item) => {
+    const key = item.contentId;
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+
+  plan.items = deduped.map((item, index) => ({
     ...item,
     visitOrder: index + 1,
   }));
+
+  if (linkedTripId !== undefined) {
+    plan.linkedTripId = linkedTripId;
+  }
+
+  return savePlan(plan);
+}
+
+
+export function setLinkedTripId(planName, linkedTripId) {
+  const plan = getPlan(planName) || createPlan(planName);
+
+  plan.linkedTripId = linkedTripId;
 
   return savePlan(plan);
 }
