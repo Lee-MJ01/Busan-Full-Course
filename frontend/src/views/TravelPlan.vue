@@ -43,6 +43,38 @@
             </div>
           </div>
 
+          <div class="search-card card">
+            <div class="search-title-row">
+              <h3 class="search-title">여행지 검색</h3>
+              <span class="search-hint">장소 이름이나 주소로 찾기</span>
+            </div>
+            <div class="search-input-row">
+              <input
+                v-model="searchKeyword"
+                class="search-input"
+                type="text"
+                placeholder="예: 해운대, 광안리"
+                @keyup.enter="runSearch"
+              />
+              <button class="btn btn-primary btn-sm" type="button" @click="runSearch">검색</button>
+            </div>
+            <div v-if="searchLoading" class="search-status">검색 중...</div>
+            <div v-else-if="searchError" class="search-status error">{{ searchError }}</div>
+            <div v-else-if="searchResults.length" class="search-results">
+              <button
+                v-for="item in searchResults"
+                :key="item.id"
+                class="search-result-item"
+                type="button"
+                @click="addSearchedSpot(item)"
+              >
+                <div class="search-result-title">{{ item.title }}</div>
+                <div class="search-result-meta">{{ item.address || item.category }}</div>
+              </button>
+            </div>
+            <div v-else-if="searchKeyword.trim()" class="search-status">검색 결과가 없어요.</div>
+          </div>
+
           <div class="route-summary card">
             <div class="route-title-row">
               <span class="route-label">이동 순서</span>
@@ -135,9 +167,10 @@ import Toast from '@/components/Toast.vue'
 import { useTravelPlan } from '@/composables/useTravelPlan'
 import { useSavedTrips } from '@/composables/useSavedTrips'
 import { getOptimizedRoute } from '@/services/routesApi'
+import { getSpots } from '@/services/spotsApi'
 import { formatEventDates } from '@/utils/formatEventDate'
 
-const { plan, removeSpot, moveSpot, linkedTripId, linkToTrip } = useTravelPlan()
+const { plan, removeSpot, moveSpot, addSpot, isInPlan, linkedTripId, linkToTrip } = useTravelPlan()
 const { savedTrips, save: saveTrip, updateItems } = useSavedTrips()
 
 const mobileTab = ref('list')
@@ -146,6 +179,10 @@ const route = ref(null)
 const showSaveModal = ref(false)
 const toastVisible = ref(false)
 const toastMessage = ref('')
+const searchKeyword = ref('')
+const searchResults = ref([])
+const searchLoading = ref(false)
+const searchError = ref('')
 let toastTimer = null
 
 const linkedTrip = computed(
@@ -198,6 +235,36 @@ function onDrop(index) {
   if (dragIndex.value === null || dragIndex.value === index) return
   moveSpot(dragIndex.value, index)
   dragIndex.value = null
+}
+
+async function runSearch() {
+  const keyword = searchKeyword.value.trim()
+  if (!keyword) {
+    searchResults.value = []
+    searchError.value = ''
+    return
+  }
+
+  searchLoading.value = true
+  searchError.value = ''
+  try {
+    const items = await getSpots({ keyword, limit: 10 })
+    searchResults.value = items.filter((item) => !isInPlan(item.id))
+  } catch (e) {
+    searchError.value = '검색에 실패했어요.'
+    console.error(e)
+  } finally {
+    searchLoading.value = false
+  }
+}
+
+function addSearchedSpot(spot) {
+  if (isInPlan(spot.id)) return
+
+  addSpot(spot)
+  searchKeyword.value = ''
+  searchResults.value = []
+  showToast(`${spot.title} 이(가) 계획에 추가되었어요.`)
 }
 
 // 백엔드 라우팅 API 실패 시 KakaoMap이 직선 경로로 대체 표시함
@@ -295,6 +362,68 @@ watch(plan, fetchRoute, { immediate: true, deep: true })
   display: flex;
   flex-direction: column;
   gap: 14px;
+}
+.search-card {
+  padding: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.search-title-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.search-title {
+  font-size: 0.95rem;
+  margin: 0;
+}
+.search-hint {
+  font-size: 0.72rem;
+  color: var(--ink-sub);
+}
+.search-input-row {
+  display: flex;
+  gap: 8px;
+}
+.search-input {
+  flex: 1;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 10px 12px;
+  font-size: 0.9rem;
+}
+.search-status {
+  font-size: 0.8rem;
+  color: var(--ink-sub);
+}
+.search-status.error {
+  color: #d9480f;
+}
+.search-results {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-height: 220px;
+  overflow-y: auto;
+}
+.search-result-item {
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: #fff;
+  text-align: left;
+  padding: 10px 12px;
+  cursor: pointer;
+}
+.search-result-title {
+  font-weight: 700;
+  font-size: 0.9rem;
+  margin-bottom: 2px;
+}
+.search-result-meta {
+  font-size: 0.78rem;
+  color: var(--ink-sub);
 }
 .route-summary {
   padding: 14px;

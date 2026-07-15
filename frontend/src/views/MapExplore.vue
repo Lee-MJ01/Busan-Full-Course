@@ -27,22 +27,35 @@
         >{{ cat.icon }} {{ cat.label }}</button>
       </div>
 
-      <div v-if="loading" class="state-overlay">불러오는 중...</div>
-      <div v-else-if="error" class="state-overlay">
+      <div v-if="loading && !hasLoadedOnce" class="state-overlay">불러오는 중...</div>
+      <div v-else-if="error && !hasLoadedOnce" class="state-overlay">
         {{ error }}
-        <button class="btn btn-outline btn-sm" type="button" @click="fetchSpots">다시 시도</button>
+        <button class="btn btn-outline btn-sm" type="button" @click="fetchSpots()">다시 시도</button>
       </div>
 
-      <KakaoMap :spots="filteredSpots" @spot-click="selectSpot" />
+      <KakaoMap
+        :spots="filteredSpots"
+        :auto-fit="false"
+        @spot-click="selectSpot"
+        @bounds-change="handleBoundsChange"
+      />
 
       <transition name="pop">
         <div v-if="selected" class="spot-card card">
           <button class="close-btn" type="button" aria-label="닫기" @click="selected = null">✕</button>
           <CategoryBadge :category="selected.category" />
+          <div v-if="selected.image" class="spot-image-wrap">
+            <img
+              class="spot-image"
+              :src="selected.image"
+              :alt="selected.title"
+              @error="(event) => (event.target.style.display = 'none')"
+            />
+          </div>
           <h3 class="spot-title">{{ selected.title }}</h3>
           <p class="spot-address">{{ selected.address }}</p>
-          <p v-if="isFestival(selected) && festivalDatesLoading" class="spot-dates">일정 불러오는 중...</p>
-          <p v-else-if="selected.eventStartDate" class="spot-dates">📅 {{ formatEventDates(selected.eventStartDate, selected.eventEndDate) }}</p>
+          <p v-if="detailLoading" class="spot-dates">상세 정보 불러오는 중...</p>
+          <p v-else-if="isFestival(selected) && selected.eventStartDate" class="spot-dates">📅 {{ formatEventDates(selected.eventStartDate, selected.eventEndDate) }}</p>
           <button
             class="btn btn-sm"
             :class="isInPlan(selected.id) ? 'btn-outline added' : 'btn-primary'"
@@ -80,7 +93,7 @@
 </template>
 
 <script setup>
-import { ref, computed, onMounted } from 'vue'
+import { ref, computed, onMounted, onBeforeUnmount } from 'vue'
 import KakaoMap from '@/components/KakaoMap.vue'
 import CategoryBadge from '@/components/CategoryBadge.vue'
 import Toast from '@/components/Toast.vue'
@@ -98,10 +111,14 @@ const loading = ref(false)
 const error = ref('')
 const activeCategories = ref(new Set())
 const selected = ref(null)
-const festivalDatesLoading = ref(false)
+const detailLoading = ref(false)
 const toastVisible = ref(false)
 const toastMessage = ref('')
 let toastTimer = null
+let requestTimer = null
+let lastFetchKey = ''
+let currentBounds = null
+const hasLoadedOnce = ref(false)
 
 const filteredSpots = computed(() => {
   if (!activeCategories.value.size) return spots.value
@@ -112,6 +129,7 @@ function toggleCategory(id) {
   const next = new Set(activeCategories.value)
   next.has(id) ? next.delete(id) : next.add(id)
   activeCategories.value = next
+  handleBoundsChange(currentBounds)
 }
 
 function isFestival(spot) {
@@ -121,9 +139,10 @@ function isFestival(spot) {
 async function selectSpot(spot) {
   selected.value = spot
 
-  if (!isFestival(spot) || spot.eventStartDate) return
+  const needsDetail = !spot.image || (isFestival(spot) && !spot.eventStartDate)
+  if (!needsDetail) return
 
-  festivalDatesLoading.value = true
+  detailLoading.value = true
   try {
     const detail = await getSpot(spot.contentId)
     if (selected.value?.contentId === spot.contentId) {
@@ -132,7 +151,7 @@ async function selectSpot(spot) {
   } catch (e) {
     console.error(e)
   } finally {
-    festivalDatesLoading.value = false
+    detailLoading.value = false
   }
 }
 
@@ -150,20 +169,73 @@ function handleAdd(spot) {
   toastTimer = setTimeout(() => (toastVisible.value = false), 3000)
 }
 
-async function fetchSpots() {
-  loading.value = true
+function boundsKey(bounds, categories) {
+  return `${categories.sort().join(',')}::${bounds.minLat.toFixed(4)}:${bounds.maxLat.toFixed(4)}:${bounds.minLng.toFixed(4)}:${bounds.maxLng.toFixed(4)}`
+}
+
+function handleBoundsChange(bounds) {
+  if (!bounds) return
+
+  currentBounds = bounds
+  const categories = activeCategories.value.size
+    ? Array.from(activeCategories.value)
+    : CATEGORIES.map((category) => category.id)
+  const nextKey = boundsKey(bounds, categories)
+
+  if (nextKey === lastFetchKey) return
+
+  clearTimeout(requestTimer)
+  requestTimer = setTimeout(() => {
+    fetchSpots(bounds)
+  }, 500)
+}
+
+async function fetchSpots(bounds = currentBounds) {
+  if (!bounds) return
+
+  const categories = activeCategories.value.size
+    ? Array.from(activeCategories.value)
+    : CATEGORIES.map((category) => category.id)
+
+  const nextKey = boundsKey(bounds, categories)
+  if (nextKey === lastFetchKey) return
+
+  lastFetchKey = nextKey
+  if (!hasLoadedOnce.value) {
+    loading.value = true
+  }
   error.value = ''
+
   try {
-    spots.value = await getSpots()
+    const results = await Promise.all(
+      categories.map((category) => getSpots({ category, bounds, limit: 15 })),
+    )
+
+    const combined = results.flat()
+    const uniqueSpots = Array.from(new Map(combined.map((spot) => [spot.id, spot])).values())
+    spots.value = uniqueSpots
   } catch (e) {
     error.value = '관광지 데이터를 불러오지 못했어요. 백엔드 연동 대기 중일 수 있어요.'
     console.error(e)
   } finally {
+    hasLoadedOnce.value = true
     loading.value = false
   }
 }
 
-onMounted(fetchSpots)
+onMounted(() => {
+  handleBoundsChange({
+    minLat: 33.0,
+    maxLat: 35.8,
+    minLng: 128.5,
+    maxLng: 130.0,
+  })
+})
+
+onBeforeUnmount(() => {
+  clearTimeout(requestTimer)
+  clearTimeout(toastTimer)
+})
 </script>
 
 <style scoped>
@@ -206,7 +278,7 @@ onMounted(fetchSpots)
   top: 14px;
   right: 14px;
   z-index: 10;
-  width: 240px;
+  width: 280px;
   padding: 16px;
 }
 .state-overlay {
@@ -232,6 +304,20 @@ onMounted(fetchSpots)
   background: transparent;
   cursor: pointer;
   color: var(--ink-sub);
+}
+.spot-image-wrap {
+  width: 100%;
+  min-height: 120px;
+  border-radius: 10px;
+  overflow: hidden;
+  margin: 8px 0 10px;
+  background: linear-gradient(135deg, #f4f7fa 0%, #e8eef5 100%);
+}
+.spot-image {
+  width: 100%;
+  height: 120px;
+  object-fit: cover;
+  display: block;
 }
 .spot-title {
   font-size: 1rem;

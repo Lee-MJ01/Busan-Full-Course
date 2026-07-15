@@ -30,9 +30,14 @@ const props = defineProps({
     type: Boolean,
     default: false,
   },
+  // false면 spots가 바뀌어도 지도를 자동으로 맞추지 않음 (지도 이동으로 탐색하는 화면용)
+  autoFit: {
+    type: Boolean,
+    default: true,
+  },
 })
 
-const emit = defineEmits(['spot-click'])
+const emit = defineEmits(['spot-click', 'bounds-change'])
 
 const mapContainer = ref(null)
 let kakaoSdk = null
@@ -40,6 +45,26 @@ let map = null
 let markers = []
 let overlays = []
 let polyline = null
+let lastBoundsKey = ''
+
+function emitBoundsChange() {
+  if (!map || !kakaoSdk?.maps) return
+
+  const bounds = map.getBounds()
+  const sw = bounds.getSouthWest()
+  const ne = bounds.getNorthEast()
+  const nextKey = `${sw.getLat().toFixed(4)}:${ne.getLat().toFixed(4)}:${sw.getLng().toFixed(4)}:${ne.getLng().toFixed(4)}`
+
+  if (nextKey === lastBoundsKey) return
+
+  lastBoundsKey = nextKey
+  emit('bounds-change', {
+    minLat: sw.getLat(),
+    maxLat: ne.getLat(),
+    minLng: sw.getLng(),
+    maxLng: ne.getLng(),
+  })
+}
 
 function clearMap() {
   markers.forEach((marker) => marker.setMap(null))
@@ -106,7 +131,7 @@ function updateMap() {
   clearMap()
   renderMarkers()
   renderRoute()
-  if (props.spots.length > 0) {
+  if (props.autoFit && props.spots.length > 0) {
     const bounds = new kakaoSdk.maps.LatLngBounds()
     props.spots.forEach((spot) => bounds.extend(new kakaoSdk.maps.LatLng(spot.latitude, spot.longitude)))
     map.setBounds(bounds)
@@ -120,7 +145,10 @@ onMounted(async () => {
       center: new kakaoSdk.maps.LatLng(props.center.lat, props.center.lng),
       level: props.zoom,
     })
+
+    kakaoSdk.maps.event.addListener(map, 'idle', emitBoundsChange)
     updateMap()
+    emitBoundsChange()
   } catch (error) {
     console.error('Kakao map loading failed', error)
   }

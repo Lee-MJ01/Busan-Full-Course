@@ -20,8 +20,8 @@ function normalize(place) {
   }
 }
 
-export async function getSpots({ category, keyword } = {}) {
-  const { items } = await searchPlaces({ category, keyword, limit: 100 })
+export async function getSpots({ category, keyword, bounds, limit = 100 } = {}) {
+  const { items } = await searchPlaces({ category, keyword, bounds, limit })
   return items.map(normalize)
 }
 
