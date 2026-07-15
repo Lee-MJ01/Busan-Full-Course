@@ -7,6 +7,7 @@ import {
   removePlaceFromPlan,
   reorderPlanItems,
   replacePlanItems,
+  setLinkedTripId,
 } from '@/services/travelPlanStorage'
 
 // place 브랜치의 sessionStorage 여행 계획 저장소는 이름 있는 다중 계획을 지원하지만,
@@ -26,7 +27,11 @@ function stripIdAlias(items) {
   return items.map(({ id, ...rest }) => rest)
 }
 
-const plan = ref(withIdAlias(ensurePlan()))
+const initialPlan = ensurePlan()
+const plan = ref(withIdAlias(initialPlan))
+// 현재 편집 중인 계획이 저장된 여행 계획(useSavedTrips) 중 어떤 것과 연결돼 있는지.
+// 연결돼 있으면 "변경사항 저장"으로 바로 덮어쓸 수 있다.
+const linkedTripId = ref(initialPlan.linkedTripId ?? null)
 
 export function useTravelPlan() {
   function addSpot(spot) {
@@ -70,14 +75,33 @@ export function useTravelPlan() {
   function clearPlan() {
     deletePlan(PLAN_NAME)
     plan.value = withIdAlias(createPlan(PLAN_NAME))
+    linkedTripId.value = null
   }
 
   // 저장된 여행 계획을 불러와 현재 편집 중인 계획을 덮어쓴다.
-  function loadTrip(items) {
+  // tripId를 넘기면 이후 "변경사항 저장"으로 해당 저장 계획을 바로 업데이트할 수 있게 연결된다.
+  function loadTrip(items, tripId = null) {
     plan.value = withIdAlias(
-      replacePlanItems(PLAN_NAME, stripIdAlias(items)),
+      replacePlanItems(PLAN_NAME, stripIdAlias(items), tripId),
     )
+    linkedTripId.value = tripId
   }
 
-  return { plan, addSpot, removeSpot, moveSpot, isInPlan, clearPlan, loadTrip }
+  // 새로 저장된 계획과 현재 편집 중인 계획을 연결한다 (저장하기 성공 직후 호출).
+  function linkToTrip(tripId) {
+    setLinkedTripId(PLAN_NAME, tripId)
+    linkedTripId.value = tripId
+  }
+
+  return {
+    plan,
+    addSpot,
+    removeSpot,
+    moveSpot,
+    isInPlan,
+    clearPlan,
+    loadTrip,
+    linkedTripId,
+    linkToTrip,
+  }
 }

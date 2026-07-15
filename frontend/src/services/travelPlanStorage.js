@@ -102,13 +102,26 @@ export function addPlaceToPlan(planName, place) {
 }
 
 
-export function replacePlanItems(planName, items) {
+export function replacePlanItems(planName, items, linkedTripId = undefined) {
   const plan = getPlan(planName) || createPlan(planName);
 
   plan.items = items.map((item, index) => ({
     ...item,
     visitOrder: index + 1,
   }));
+
+  if (linkedTripId !== undefined) {
+    plan.linkedTripId = linkedTripId;
+  }
+
+  return savePlan(plan);
+}
+
+
+export function setLinkedTripId(planName, linkedTripId) {
+  const plan = getPlan(planName) || createPlan(planName);
+
+  plan.linkedTripId = linkedTripId;
 
   return savePlan(plan);
 }

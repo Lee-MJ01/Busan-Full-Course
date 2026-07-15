@@ -39,12 +39,23 @@ export function getSavedTrip(id) {
   return readAll().find((trip) => trip.id === id) || null;
 }
 
+function isTitleTaken(trips, title, excludeId = null) {
+  return trips.some(
+    (trip) => trip.id !== excludeId && trip.title === title
+  );
+}
+
 export function saveTrip(title, items) {
+  const trimmedTitle = title.trim();
   const trips = readAll();
+
+  if (isTitleTaken(trips, trimmedTitle)) {
+    throw new Error("이미 사용 중인 이름이에요.");
+  }
 
   const trip = {
     id: generateId(),
-    title: title.trim(),
+    title: trimmedTitle,
     items,
     savedAt: new Date().toISOString(),
   };
@@ -56,13 +67,24 @@ export function saveTrip(title, items) {
 }
 
 export function updateTrip(id, updates) {
-  const trips = readAll().map((trip) =>
-    trip.id === id ? { ...trip, ...updates } : trip
+  const trips = readAll();
+  const nextUpdates = { ...updates };
+
+  if (nextUpdates.title != null) {
+    nextUpdates.title = nextUpdates.title.trim();
+
+    if (isTitleTaken(trips, nextUpdates.title, id)) {
+      throw new Error("이미 사용 중인 이름이에요.");
+    }
+  }
+
+  const nextTrips = trips.map((trip) =>
+    trip.id === id ? { ...trip, ...nextUpdates } : trip
   );
 
-  writeAll(trips);
+  writeAll(nextTrips);
 
-  return trips.find((trip) => trip.id === id) || null;
+  return nextTrips.find((trip) => trip.id === id) || null;
 }
 
 export function deleteTrip(id) {
