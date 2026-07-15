@@ -35,7 +35,6 @@ class ChatService:
         )
 
         if request.type == ChatRequestType.TRAVEL_PLAN:
-
             return self._travel_plan(ai_result)
 
         return self._place_list(
@@ -57,31 +56,19 @@ class ChatService:
             )
 
             result.append(
-
                 {
-
                     "day": day["day"],
-
                     "places": [
-
                         row_to_place_summary(row)
-
                         for row in rows
-
                     ]
-
                 }
-
             )
 
         return {
-
             "type": "travel_plan",
-
-            "answer": ai_result["answer"],
-
+            "message": ai_result["message"],
             "days": result
-
         }
     
     def _place_list(
@@ -104,7 +91,7 @@ class ChatService:
 
             "type": request_type,
 
-            "answer": ai_result["answer"],
+            "message": ai_result["message"],
 
             "places":[
 

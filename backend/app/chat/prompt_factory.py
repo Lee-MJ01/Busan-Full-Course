@@ -10,7 +10,4 @@ class PromptFactory:
         request_type: ChatRequestType,
     ) -> str:
 
-        return PROMPTS.get(
-            request_type,
-            PROMPTS[ChatRequestType.TRAVEL_PLAN],
-        )
+        return PROMPTS[request_type]

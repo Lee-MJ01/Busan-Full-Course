@@ -3,12 +3,11 @@ from pydantic import BaseModel
 
 from app.schemas.place import PlaceSummary
 
-
 class ChatRequestType(str, Enum):
-    TRAVEL_PLAN = "travel_plan"          # 여행 일정 추천
-    NEARBY_PLACE = "nearby_place"        # 주변 관광지 추천
-    NEARBY_FESTIVAL = "nearby_festival"  # 근처 축제·행사 추천
-    DISTRICT_PLACE = "district_place"    # 구 단위 관광지 추천
+    TRAVEL_PLAN = "travel_plan"
+    NEARBY_PLACE = "nearby_place"
+    NEARBY_FESTIVAL = "nearby_festival"
+    DISTRICT_PLACE = "district_place"
 
 class ChatRequest(BaseModel):
     type: ChatRequestType
@@ -21,9 +20,14 @@ class TravelDay(BaseModel):
     day: int
     places: list[PlaceSummary]
 
-
+# 일반 추천 응답
 class ChatResponse(BaseModel):
     type: ChatRequestType
-    answer: str
-    places: list[PlaceSummary] | None = None #추후 Place Summary가 아니라 디른걸로 변경 필요
-    days: list[TravelDay] | None = None
+    message: str
+    places: list[PlaceSummary] | None = None
+
+# 일정 추천 응답
+class TravelResponse(BaseModel):
+    type: ChatRequestType
+    message: str
+    days: list[TravelDay]

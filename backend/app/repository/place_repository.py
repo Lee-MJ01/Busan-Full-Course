@@ -8,7 +8,7 @@ class PlaceRepository:
     # -------------------------------------------------
     # 제목으로 장소 찾기 (일정 추가용)
     # -------------------------------------------------
-    def find_place_by_title(
+    def find_places_by_title(
         self,
         title: str,
     ):
@@ -37,7 +37,7 @@ class PlaceRepository:
                 first_image_thumbnail
             FROM tourism_places
             WHERE title LIKE ?
-            LIMIT 1
+            LIMIT 3
             """,
             (
                 f"%{title}%",
@@ -249,7 +249,7 @@ class PlaceRepository:
 
         for title in titles:
 
-            row = self.find_place_by_title(title)
+            row = self.find_places_by_title(title)
 
             if row:
                 rows.append(row)
