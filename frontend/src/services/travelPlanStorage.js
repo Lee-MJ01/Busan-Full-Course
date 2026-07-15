@@ -88,6 +88,8 @@ export function addPlaceToPlan(planName, place) {
     latitude: place.latitude,
     longitude: place.longitude,
     thumbnailUrl: place.thumbnail_url,
+    eventStartDate: place.event_start_date,
+    eventEndDate: place.event_end_date,
 
     visitOrder: plan.items.length + 1,
     stayMinutes: 60,
@@ -95,6 +97,18 @@ export function addPlaceToPlan(planName, place) {
   };
 
   plan.items.push(newItem);
+
+  return savePlan(plan);
+}
+
+
+export function replacePlanItems(planName, items) {
+  const plan = getPlan(planName) || createPlan(planName);
+
+  plan.items = items.map((item, index) => ({
+    ...item,
+    visitOrder: index + 1,
+  }));
 
   return savePlan(plan);
 }
