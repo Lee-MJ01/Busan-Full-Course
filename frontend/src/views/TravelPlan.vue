@@ -2,7 +2,10 @@
   <main class="page">
     <div class="page-bar container">
       <h1>여행 계획</h1>
-      <RouterLink to="/map" class="btn btn-outline btn-sm">지도로 돌아가기</RouterLink>
+      <div class="page-bar-actions">
+        <RouterLink to="/plan/saved" class="btn btn-outline btn-sm">저장된 계획 보기</RouterLink>
+        <RouterLink to="/map" class="btn btn-outline btn-sm">지도로 돌아가기</RouterLink>
+      </div>
     </div>
 
     <div class="tabs">
@@ -18,6 +21,14 @@
         </div>
 
         <template v-else>
+          <div class="list-header">
+            <div>
+              <h2 class="list-title">내 여행 계획</h2>
+              <p class="list-subtitle">총 {{ plan.length }}곳 · 순서를 드래그로 바꿀 수 있어요</p>
+            </div>
+            <button class="btn btn-primary btn-sm" type="button" @click="showSaveModal = true">저장하기</button>
+          </div>
+
           <div class="route-summary card">
             <div class="route-title-row">
               <span class="route-label">이동 순서</span>
@@ -67,6 +78,7 @@
                   <CategoryBadge :category="spot.category" />
                 </div>
                 <div class="spot-address">{{ spot.address }}</div>
+                <div v-if="spot.eventStartDate" class="spot-dates">📅 {{ formatEventDates(spot.eventStartDate, spot.eventEndDate) }}</div>
               </div>
               <div class="spot-actions">
                 <button class="icon-btn" type="button" title="위로" :disabled="index === 0" @click="moveSpot(index, index - 1)">▲</button>
@@ -84,6 +96,15 @@
         <KakaoMap :spots="plan" :route="route" numbered />
       </section>
     </div>
+
+    <SaveTripModal
+      :visible="showSaveModal"
+      :spots="plan"
+      @close="showSaveModal = false"
+      @confirm="handleSaveTrip"
+    />
+
+    <Toast :visible="toastVisible" :message="toastMessage" />
   </main>
 </template>
 
@@ -91,14 +112,32 @@
 import { ref, watch } from 'vue'
 import KakaoMap from '@/components/KakaoMap.vue'
 import CategoryBadge from '@/components/CategoryBadge.vue'
+import SaveTripModal from '@/components/SaveTripModal.vue'
+import Toast from '@/components/Toast.vue'
 import { useTravelPlan } from '@/composables/useTravelPlan'
+import { useSavedTrips } from '@/composables/useSavedTrips'
 import { getOptimizedRoute } from '@/services/routesApi'
+import { formatEventDates } from '@/utils/formatEventDate'
 
 const { plan, removeSpot, moveSpot } = useTravelPlan()
+const { save: saveTrip } = useSavedTrips()
 
 const mobileTab = ref('list')
 const dragIndex = ref(null)
 const route = ref(null)
+const showSaveModal = ref(false)
+const toastVisible = ref(false)
+const toastMessage = ref('')
+let toastTimer = null
+
+function handleSaveTrip(title) {
+  saveTrip(title, plan.value)
+  showSaveModal.value = false
+  toastMessage.value = `'${title}' 계획이 저장되었어요.`
+  toastVisible.value = true
+  clearTimeout(toastTimer)
+  toastTimer = setTimeout(() => (toastVisible.value = false), 3000)
+}
 
 function formatDistance(distanceMeters) {
   if (distanceMeters == null) return ''
@@ -143,6 +182,7 @@ watch(plan, fetchRoute, { immediate: true, deep: true })
 
 <style scoped>
 .page {
+  position: relative;
   padding-bottom: 48px;
 }
 .page-bar {
@@ -150,6 +190,24 @@ watch(plan, fetchRoute, { immediate: true, deep: true })
   align-items: center;
   justify-content: space-between;
   padding: 20px 24px 10px;
+}
+.page-bar-actions {
+  display: flex;
+  gap: 8px;
+}
+.list-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+.list-title {
+  font-size: 1rem;
+}
+.list-subtitle {
+  font-size: 0.8rem;
+  color: var(--ink-sub);
+  margin-top: 2px;
 }
 .tabs {
   display: none;
@@ -330,6 +388,11 @@ watch(plan, fetchRoute, { immediate: true, deep: true })
 .spot-address {
   font-size: 0.8rem;
   color: var(--ink-sub);
+}
+.spot-dates {
+  font-size: 0.8rem;
+  color: var(--ink-sub);
+  margin-top: 2px;
 }
 .spot-actions {
   display: flex;

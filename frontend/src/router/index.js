@@ -7,6 +7,7 @@ const BoardDetail = () => import('../views/board/BoardDetail.vue')
 const BoardEdit = () => import('../views/board/BoardEdit.vue')
 const MapExplore = () => import('../views/MapExplore.vue')
 const TravelPlan = () => import('../views/TravelPlan.vue')
+const SavedTrips = () => import('../views/SavedTrips.vue')
 
 const routes = [
   { path: '/', name: 'Home', component: Home },
@@ -16,6 +17,7 @@ const routes = [
   { path: '/board/:id/edit', name: 'BoardEdit', component: BoardEdit, props: true },
   { path: '/map', name: 'Map', component: MapExplore },
   { path: '/plan', name: 'Plan', component: TravelPlan },
+  { path: '/plan/saved', name: 'SavedTrips', component: SavedTrips },
 ]
 
 export default createRouter({
