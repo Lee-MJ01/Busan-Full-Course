@@ -5,11 +5,10 @@ from fastapi import FastAPI, Depends, HTTPException, Query
 from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy.orm import Session
 from app.routers.places import router as places_router
-import sys
-from pathlib import Path
 from app.routers.routes import router as routes_router
 from app.routers.chat import router as chat_router
-
+import sys
+from pathlib import Path
 
 # 부모 디렉토리를 Python 경로에 추가
 sys.path.insert(0, str(Path(__file__).parent.parent))
@@ -27,7 +26,6 @@ app = FastAPI(
     description="익명 커뮤니티 게시판 API",
     version="0.1.0"
 )
-
 
 import os
 
@@ -47,9 +45,17 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-app.include_router(places_router)
-app.include_router(routes_router)
-app.include_router(chat_router)
+app.include_router(
+    places_router
+)
+
+app.include_router(
+    chat_router
+)
+
+app.include_router(
+    routes_router
+)
 
 @app.get("/api/posts", response_model=list[PostListResponse])
 def list_posts(

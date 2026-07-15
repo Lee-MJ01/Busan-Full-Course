@@ -1,50 +1,29 @@
-from typing import Any, Literal
+from enum import Enum
+from pydantic import BaseModel
 
-from pydantic import BaseModel, Field
+from app.schemas.place import PlaceSummary
 
 
-# 자유 대화(프리토킹)가 아니라 4가지 고정 형식 중 하나로만 응답한다.
-ChatIntent = Literal[
-    "itinerary",
-    "nearby_attractions",
-    "nearby_festivals",
-    "district_attractions",
-]
-
+class ChatRequestType(str, Enum):
+    TRAVEL_PLAN = "travel_plan"          # 여행 일정 추천
+    NEARBY_PLACE = "nearby_place"        # 주변 관광지 추천
+    NEARBY_FESTIVAL = "nearby_festival"  # 근처 축제·행사 추천
+    DISTRICT_PLACE = "district_place"    # 구 단위 관광지 추천
 
 class ChatRequest(BaseModel):
-    intent: ChatIntent = Field(
-        ...,
-        description="여행 일정 / 주변 관광지 / 근처 축제·행사 / 구단위 관광지 중 하나",
-    )
-    params: dict[str, Any] = Field(
-        default_factory=dict,
-        description=(
-            "intent별 세부 파라미터. "
-            "itinerary: {duration}, "
-            "nearby_attractions/nearby_festivals: {keyword}, "
-            "district_attractions: {district_code, district_name}"
-        ),
-    )
-
-
-class ChatRecommendation(BaseModel):
-    content_id: str
-    title: str
-    category: str | None = None
-    address: str | None = None
+    type: ChatRequestType
+    message: str
     latitude: float | None = None
     longitude: float | None = None
-    thumbnail_url: str | None = None
+    district: str | None = None
 
-    # 축제 추천일 때만 채워짐
-    event_start_date: str | None = None
-    event_end_date: str | None = None
+class TravelDay(BaseModel):
+    day: int
+    places: list[PlaceSummary]
 
 
 class ChatResponse(BaseModel):
-    intent: ChatIntent
+    type: ChatRequestType
     answer: str
-    recommendations: list[ChatRecommendation] = Field(
-        default_factory=list,
-    )
+    places: list[PlaceSummary] | None = None #추후 Place Summary가 아니라 디른걸로 변경 필요
+    days: list[TravelDay] | None = None

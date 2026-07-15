@@ -3,10 +3,19 @@ import sqlite3
 from fastapi import APIRouter, Depends, HTTPException, Query
 
 from app.database import get_db
+
+from app.services.plan_item_service import PlanItemService
+
 from app.schemas.place import (
     PlaceDetail,
+    PlaceSummary,
     PlaceSearchResponse,
 )
+
+from app.schemas.plan_item import (
+    PlanItemRequest,
+)
+
 from app.services.place_service import (
     row_to_place_detail,
     row_to_place_summary,
@@ -192,8 +201,8 @@ def search_places(
     summary="부산 관광 장소 상세 조회",
 )
 def get_place(
-    content_id: str,
-    db: sqlite3.Connection = Depends(get_db),
+        content_id: str,
+        db: sqlite3.Connection = Depends(get_db),
 ) -> PlaceDetail:
     row = db.execute(
         """
@@ -241,8 +250,8 @@ def get_place(
 
         FROM tourism_places AS p
 
-        LEFT JOIN festival_details AS f
-            ON f.content_id = p.content_id
+                 LEFT JOIN festival_details AS f
+                           ON f.content_id = p.content_id
 
         WHERE p.content_id = ?
         """,
@@ -260,6 +269,25 @@ def get_place(
         )
 
     return row_to_place_detail(row)
+
+# ----------------------------------------
+# 일정에 장소를 추가하기 위해 장소 조회
+# ----------------------------------------
+@router.post(
+    "/by-title",
+    response_model=list[PlaceSummary],
+    summary="장소명으로 장소 조회",
+)
+def find_places_by_titles(
+        request: PlanItemRequest,
+        db: sqlite3.Connection = Depends(get_db),
+):
+
+    service = PlanItemService(db)
+
+    return service.create_plan_items(
+        request.titles
+    )
 
 def validate_map_bounds(
     min_lat: float | None,
