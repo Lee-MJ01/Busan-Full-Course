@@ -63,6 +63,47 @@ npm run dev
 
 - 프론트엔드: `http://localhost:5173`
 
+## 환경 변수(.env) 설정
+
+- 백엔드 (`backend/.env`)
+	- `KAKAO_MOBILITY_REST_API_KEY`: 카카오 모빌리티 REST API 키 (지도/검색 관련)
+	- `OPENAI_API_KEY`: OpenAI API 키 (채팅/AI 기능)
+	- `OPENAI_MODEL`: 사용 모델 이름 (예: gpt-5-mini)
+
+- 프론트엔드 (`frontend/.env`)
+	- `VITE_KAKAO_KEY`: 카카오 JavaScript SDK 앱키
+	- `VITE_API_BASE_URL`: 백엔드 오리진 (개발시 `http://localhost:8000`)
+
+설명: 개발 환경에서 `VITE_API_BASE_URL`이 잘못 설정되면 API 요청이 프론트엔드로 들어가 `index.html`(HTML)이 응답되어 JSON 파싱 오류가 발생합니다. 로컬 테스트에서는 백엔드 주소로 설정하거나 Vite proxy(`/api` → `http://localhost:8000`)를 사용하세요.
+
+## 배포 (작성용 템플릿)
+
+아래는 배포 시에 문서로 남겨둘 수 있는 템플릿입니다. 실제 서비스에 맞춰 값을 채워주세요.
+
+- 백엔드 배포
+	- 호스트/서비스: Render
+	- 환경 변수:
+		- `KAKAO_MOBILITY_REST_API_KEY=...`
+		- `OPENAI_API_KEY=...`
+		- `OPENAI_MODEL=...`
+  - 베이스 디렉토리
+    - backend
+	- 배포/실행:
+		- `uvicorn app.main:app --host 0.0.0.0 --port 8000`
+
+- 프론트엔드 배포
+	- 호스트/서비스: Netlify
+	- 환경 변수:
+		- `VITE_KAKAO_KEY=...`
+		- `VITE_API_BASE_URL=https://your-backend.example.com`
+  - 베이스 디렉토리
+    - frontend
+	- 빌드 & 배포 예시:
+		- `npm run build`
+		- 정적 파일을 호스팅 서비스에 배포하거나, CI/CD로 연결
+
+팁: 배포 환경에서는 `VITE_API_BASE_URL`을 반드시 백엔드 도메인으로 설정하세요. Vite의 개발 프록시는 개발 환경 전용입니다.
+
 ## 주요 API
 
 | Method | Endpoint | 설명 |
