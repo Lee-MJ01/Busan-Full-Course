@@ -83,7 +83,7 @@ function submit() {
 .preview {
   margin-top: 10px;
   font-size: 0.8rem;
-  background: var(--bg);
+  background: var(--bg-muted);
   border-radius: 8px;
   padding: 8px 10px;
 }

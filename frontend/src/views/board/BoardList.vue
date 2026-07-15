@@ -148,7 +148,7 @@ onMounted(fetchPosts)
   color: var(--ink-sub);
   padding: 12px 14px;
   border-bottom: 1px solid var(--border);
-  background: var(--bg);
+  background: var(--bg-muted);
 }
 .board-table td {
   padding: 13px 14px;
@@ -159,7 +159,7 @@ onMounted(fetchPosts)
   cursor: pointer;
 }
 .board-table tbody tr:hover {
-  background: var(--bg);
+  background: var(--bg-muted);
 }
 .col-num,
 .col-author,

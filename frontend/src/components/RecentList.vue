@@ -44,6 +44,9 @@ onMounted(async () => {
 <style scoped>
 .recent-list {
   overflow: hidden;
+  background: transparent;
+  border: none;
+  box-shadow: none;
 }
 .list {
   list-style: none;
@@ -62,7 +65,7 @@ li + li {
   color: var(--ink);
 }
 .row:hover {
-  background: var(--bg);
+  background: var(--bg-muted);
 }
 .row-title {
   flex: 1;

@@ -1,12 +1,13 @@
-// 팀 API 명세서 기준: POST /api/chat (관광지 추천, 축제, 게시글 검색 등 의도 분석 후 응답)
+// POST /api/chat — 자유 대화가 아니라 고정된 intent(여행 일정 / 주변 관광지 / 근처 축제 / 구단위 관광지) 기반 추천.
+// 실제 추천 로직(DB 조회 등)은 백엔드 app/services/chat_service.py 에서 팀원이 채워 넣는다.
 
 const BASE = import.meta.env.VITE_API_BASE_URL || '/api'
 
-export async function sendChatMessage(message) {
+export async function sendChatMessage(intent, params = {}) {
   const res = await fetch(`${BASE}/chat`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ message }),
+    body: JSON.stringify({ intent, params }),
   })
 
   if (!res.ok) {
