@@ -5,7 +5,14 @@ from app.constants.tourism_codes import (
     get_content_type_name,
     get_district_name,
 )
-from app.schemas.place import PlaceDetail, PlaceSummary
+from app.schemas.place import (
+    FestivalDetail,
+    PlaceDetail,
+    PlaceSummary,
+)
+
+
+FESTIVAL_CONTENT_TYPE_ID = 15
 
 
 def combine_address(
@@ -22,6 +29,13 @@ def combine_address(
         return None
 
     return " ".join(parts)
+
+
+def row_has_column(
+    row: sqlite3.Row,
+    column_name: str,
+) -> bool:
+    return column_name in row.keys()
 
 
 def row_to_place_summary(
@@ -45,6 +59,46 @@ def row_to_place_summary(
         latitude=row["latitude"],
         longitude=row["longitude"],
         thumbnail_url=row["first_image_thumbnail"],
+    )
+
+
+def row_to_festival_detail(
+    row: sqlite3.Row,
+) -> FestivalDetail | None:
+    if row["content_type_id"] != FESTIVAL_CONTENT_TYPE_ID:
+        return None
+
+    if not row_has_column(row, "festival_content_id"):
+        return None
+
+    if row["festival_content_id"] is None:
+        return None
+
+    return FestivalDetail(
+        event_start_date=row["event_start_date"],
+        event_end_date=row["event_end_date"],
+        event_place=row["event_place"],
+        play_time=row["play_time"],
+        program=row["program"],
+        sub_event=row["sub_event"],
+        sponsor1=row["sponsor1"],
+        sponsor1_tel=row["sponsor1_tel"],
+        sponsor2=row["sponsor2"],
+        sponsor2_tel=row["sponsor2_tel"],
+        event_homepage=row["event_homepage"],
+        booking_place=row["booking_place"],
+        age_limit=row["age_limit"],
+        festival_grade=row["festival_grade"],
+        place_info=row["place_info"],
+        spend_time_festival=row[
+            "spend_time_festival"
+        ],
+        discount_info_festival=row[
+            "discount_info_festival"
+        ],
+        use_time_festival=row[
+            "use_time_festival"
+        ],
     )
 
 
@@ -84,4 +138,5 @@ def row_to_place_detail(
         image_url=row["first_image"],
         thumbnail_url=row["first_image_thumbnail"],
         map_level=row["map_level"],
+        festival_detail=row_to_festival_detail(row),
     )
