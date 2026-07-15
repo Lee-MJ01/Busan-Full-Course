@@ -33,6 +33,27 @@ app = FastAPI(
 
 import os
 
+frontend_origins = [
+    "http://localhost:5173",
+    "http://127.0.0.1:5173",
+]
+
+production_origin = os.getenv("FRONTEND_ORIGINS")
+
+if production_origin:
+    frontend_origins.extend(
+        origin.strip()
+        for origin in production_origin.split(",")
+        if origin.strip()
+    )
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=frontend_origins,
+    allow_credentials=False,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
 print(
     "카카오 키 로드 여부:",
     bool(os.getenv("KAKAO_MOBILITY_REST_API_KEY")),
