@@ -156,35 +156,6 @@ class PlaceRepository:
         ).fetchall()
 
     # -------------------------------------------------
-    # 음식 검색
-    # ex) 돼지국밥
-    # -------------------------------------------------
-    def search_food(
-        self,
-        keyword: str,
-        limit: int = 20,
-    ):
-        return self.db.execute(
-            """
-            SELECT *
-            FROM tourism_places
-            WHERE
-                category LIKE '%음식%'
-                AND (
-                    title LIKE ?
-                    OR address1 LIKE ?
-                )
-            ORDER BY title
-            LIMIT ?
-            """,
-            (
-                f"%{keyword}%",
-                f"%{keyword}%",
-                limit,
-            ),
-        ).fetchall()
-
-    # -------------------------------------------------
     # 주변 관광지
     # 위도/경도 기준
     # -------------------------------------------------
@@ -224,7 +195,7 @@ class PlaceRepository:
         radius: float = 0.05,
         limit: int = 20,
     ):
-        return self.db.execute(
+        return self.db.execute( #추후 join 필요
             """
             SELECT *
             FROM tourism_places
