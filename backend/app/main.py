@@ -37,7 +37,9 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-app.include_router(places_router)
+app.include_router(
+    places_router,
+)
 
 
 @app.get("/api/posts", response_model=list[PostListResponse])
