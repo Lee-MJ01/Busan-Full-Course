@@ -7,6 +7,8 @@ from sqlalchemy.orm import Session
 from app.routers.places import router as places_router
 import sys
 from pathlib import Path
+from app.routers.routes import router as routes_router
+
 
 # 부모 디렉토리를 Python 경로에 추가
 sys.path.insert(0, str(Path(__file__).parent.parent))
@@ -26,6 +28,13 @@ app = FastAPI(
 )
 
 
+import os
+
+print(
+    "카카오 키 로드 여부:",
+    bool(os.getenv("KAKAO_MOBILITY_REST_API_KEY")),
+)
+
 # CORS 미들웨어 설정
 # 개발 환경: "*" 허용
 # 배포 환경: Netlify, Render 도메인 지정
@@ -38,7 +47,7 @@ app.add_middleware(
 )
 
 app.include_router(places_router)
-
+app.include_router(routes_router)
 
 @app.get("/api/posts", response_model=list[PostListResponse])
 def list_posts(
