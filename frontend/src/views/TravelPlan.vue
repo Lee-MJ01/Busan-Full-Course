@@ -48,6 +48,7 @@
               <h3 class="search-title">여행지 검색</h3>
               <span class="search-hint">장소 이름이나 주소로 찾기</span>
             </div>
+
             <div class="search-input-row">
               <input
                 v-model="searchKeyword"
@@ -56,10 +57,19 @@
                 placeholder="예: 해운대, 광안리"
                 @keyup.enter="runSearch"
               />
-              <button class="btn btn-primary btn-sm" type="button" @click="runSearch">검색</button>
+              <button
+                class="btn btn-primary btn-sm"
+                type="button"
+                :disabled="searchLoading"
+                @click="runSearch"
+              >
+                검색
+              </button>
             </div>
+
             <div v-if="searchLoading" class="search-status">검색 중...</div>
             <div v-else-if="searchError" class="search-status error">{{ searchError }}</div>
+
             <div v-else-if="searchResults.length" class="search-results">
               <button
                 v-for="item in searchResults"
@@ -72,7 +82,8 @@
                 <div class="search-result-meta">{{ item.address || item.category }}</div>
               </button>
             </div>
-            <div v-else-if="searchKeyword.trim()" class="search-status">검색 결과가 없어요.</div>
+
+            <div v-else-if="hasSearched" class="search-status">검색 결과가 없어요.</div>
           </div>
 
           <div class="route-summary card">
@@ -159,7 +170,7 @@
 </template>
 
 <script setup>
-import { computed, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import KakaoMap from '@/components/KakaoMap.vue'
 import CategoryBadge from '@/components/CategoryBadge.vue'
 import SaveTripModal from '@/components/SaveTripModal.vue'
@@ -170,7 +181,7 @@ import { getOptimizedRoute } from '@/services/routesApi'
 import { getSpots } from '@/services/spotsApi'
 import { formatEventDates } from '@/utils/formatEventDate'
 
-const { plan, removeSpot, moveSpot, addSpot, isInPlan, linkedTripId, linkToTrip } = useTravelPlan()
+const { plan, addSpot, removeSpot, moveSpot, isInPlan, linkedTripId, linkToTrip } = useTravelPlan()
 const { savedTrips, save: saveTrip, updateItems } = useSavedTrips()
 
 const mobileTab = ref('list')
@@ -183,7 +194,9 @@ const searchKeyword = ref('')
 const searchResults = ref([])
 const searchLoading = ref(false)
 const searchError = ref('')
+const hasSearched = ref(false)
 let toastTimer = null
+let searchRequestId = 0
 
 const linkedTrip = computed(
   () => savedTrips.value.find((trip) => trip.id === linkedTripId.value) || null,
@@ -239,31 +252,46 @@ function onDrop(index) {
 
 async function runSearch() {
   const keyword = searchKeyword.value.trim()
+
   if (!keyword) {
     searchResults.value = []
     searchError.value = ''
+    hasSearched.value = false
     return
   }
 
+  const currentRequestId = ++searchRequestId
   searchLoading.value = true
   searchError.value = ''
+  hasSearched.value = true
+
   try {
     const items = await getSpots({ keyword, limit: 10 })
+
+    if (currentRequestId !== searchRequestId) return
+
     searchResults.value = items.filter((item) => !isInPlan(item.id))
   } catch (e) {
+    if (currentRequestId !== searchRequestId) return
+
+    searchResults.value = []
     searchError.value = '검색에 실패했어요.'
-    console.error(e)
+    console.error('여행지 검색 실패:', e)
   } finally {
-    searchLoading.value = false
+    if (currentRequestId === searchRequestId) {
+      searchLoading.value = false
+    }
   }
 }
 
 function addSearchedSpot(spot) {
-  if (isInPlan(spot.id)) return
+  if (isInPlan(spot.id)) {
+    searchResults.value = searchResults.value.filter((item) => item.id !== spot.id)
+    return
+  }
 
   addSpot(spot)
-  searchKeyword.value = ''
-  searchResults.value = []
+  searchResults.value = searchResults.value.filter((item) => item.id !== spot.id)
   showToast(`${spot.title} 이(가) 계획에 추가되었어요.`)
 }
 
@@ -282,6 +310,19 @@ async function fetchRoute() {
 }
 
 watch(plan, fetchRoute, { immediate: true, deep: true })
+
+watch(
+  plan,
+  () => {
+    searchResults.value = searchResults.value.filter((item) => !isInPlan(item.id))
+  },
+  { deep: true },
+)
+
+onBeforeUnmount(() => {
+  clearTimeout(toastTimer)
+  searchRequestId += 1
+})
 </script>
 
 <style scoped>
@@ -363,11 +404,12 @@ watch(plan, fetchRoute, { immediate: true, deep: true })
   flex-direction: column;
   gap: 14px;
 }
+
 .search-card {
-  padding: 14px;
   display: flex;
   flex-direction: column;
   gap: 10px;
+  padding: 14px;
 }
 .search-title-row {
   display: flex;
@@ -376,12 +418,12 @@ watch(plan, fetchRoute, { immediate: true, deep: true })
   gap: 8px;
 }
 .search-title {
-  font-size: 0.95rem;
   margin: 0;
+  font-size: 0.95rem;
 }
 .search-hint {
-  font-size: 0.72rem;
   color: var(--ink-sub);
+  font-size: 0.72rem;
 }
 .search-input-row {
   display: flex;
@@ -389,17 +431,23 @@ watch(plan, fetchRoute, { immediate: true, deep: true })
 }
 .search-input {
   flex: 1;
+  min-width: 0;
+  padding: 10px 12px;
   border: 1px solid var(--border);
   border-radius: 10px;
-  padding: 10px 12px;
+  font: inherit;
   font-size: 0.9rem;
 }
+.search-input:focus {
+  border-color: var(--primary);
+  outline: 2px solid rgba(28, 122, 147, 0.18);
+}
 .search-status {
-  font-size: 0.8rem;
   color: var(--ink-sub);
+  font-size: 0.8rem;
 }
 .search-status.error {
-  color: #d9480f;
+  color: var(--danger, #d9480f);
 }
 .search-results {
   display: flex;
@@ -409,21 +457,28 @@ watch(plan, fetchRoute, { immediate: true, deep: true })
   overflow-y: auto;
 }
 .search-result-item {
+  padding: 10px 12px;
   border: 1px solid var(--border);
   border-radius: 10px;
   background: #fff;
-  text-align: left;
-  padding: 10px 12px;
   cursor: pointer;
+  text-align: left;
+}
+.search-result-item:hover {
+  border-color: var(--primary);
+  background: var(--surface, #f8fafc);
 }
 .search-result-title {
-  font-weight: 700;
-  font-size: 0.9rem;
   margin-bottom: 2px;
+  font-size: 0.9rem;
+  font-weight: 700;
 }
 .search-result-meta {
-  font-size: 0.78rem;
+  overflow: hidden;
   color: var(--ink-sub);
+  font-size: 0.78rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .route-summary {
   padding: 14px;
