@@ -11,6 +11,8 @@ from app.schemas.route import (
     RouteSectionResponse,
 )
 
+from dotenv import load_dotenv
+load_dotenv()
 
 KAKAO_WAYPOINTS_URL = (
     "https://apis-navi.kakaomobility.com"
