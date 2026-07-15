@@ -94,10 +94,10 @@ function renderRoute() {
   polyline = new kakao.maps.Polyline({
     map,
     path: coords,
-    strokeWeight: 3,
-    strokeColor: '#e8804f',
-    strokeOpacity: 0.9,
-    strokeStyle: 'shortdash',
+    strokeWeight: 5,
+    strokeColor: '#2ecc71',
+    strokeOpacity: 0.95,
+    strokeStyle: 'solid',
   })
 }
 
