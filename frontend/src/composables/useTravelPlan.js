@@ -6,6 +6,7 @@ import {
   getPlan,
   removePlaceFromPlan,
   reorderPlanItems,
+  replacePlanItems,
 } from '@/services/travelPlanStorage'
 
 // place 브랜치의 sessionStorage 여행 계획 저장소는 이름 있는 다중 계획을 지원하지만,
@@ -41,6 +42,8 @@ export function useTravelPlan() {
         latitude: spot.latitude,
         longitude: spot.longitude,
         thumbnail_url: spot.image,
+        event_start_date: spot.eventStartDate,
+        event_end_date: spot.eventEndDate,
       })
       plan.value = withIdAlias(updated)
     } catch (e) {
@@ -69,5 +72,12 @@ export function useTravelPlan() {
     plan.value = withIdAlias(createPlan(PLAN_NAME))
   }
 
-  return { plan, addSpot, removeSpot, moveSpot, isInPlan, clearPlan }
+  // 저장된 여행 계획을 불러와 현재 편집 중인 계획을 덮어쓴다.
+  function loadTrip(items) {
+    plan.value = withIdAlias(
+      replacePlanItems(PLAN_NAME, stripIdAlias(items)),
+    )
+  }
+
+  return { plan, addSpot, removeSpot, moveSpot, isInPlan, clearPlan, loadTrip }
 }

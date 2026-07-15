@@ -15,6 +15,8 @@ function normalize(place) {
     latitude: place.latitude,
     longitude: place.longitude,
     image: place.thumbnail_url || place.image_url || null,
+    eventStartDate: place.festival_detail?.event_start_date || null,
+    eventEndDate: place.festival_detail?.event_end_date || null,
   }
 }
 

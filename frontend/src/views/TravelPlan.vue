@@ -2,7 +2,10 @@
   <main class="page">
     <div class="page-bar container">
       <h1>여행 계획</h1>
-      <RouterLink to="/map" class="btn btn-outline btn-sm">지도로 돌아가기</RouterLink>
+      <div class="page-bar-actions">
+        <RouterLink to="/plan/saved" class="btn btn-outline btn-sm">저장된 계획 보기</RouterLink>
+        <RouterLink to="/map" class="btn btn-outline btn-sm">지도로 돌아가기</RouterLink>
+      </div>
     </div>
 
     <div class="tabs">
@@ -18,12 +21,44 @@
         </div>
 
         <template v-else>
+          <div class="list-header">
+            <div>
+              <h2 class="list-title">내 여행 계획</h2>
+              <p class="list-subtitle">총 {{ plan.length }}곳 · 순서를 드래그로 바꿀 수 있어요</p>
+            </div>
+            <button class="btn btn-primary btn-sm" type="button" @click="showSaveModal = true">저장하기</button>
+          </div>
+
           <div class="route-summary card">
-            <span class="route-label">이동 순서</span>
-            {{ plan.map((s) => s.title).join(' → ') }}
-            <span v-if="route?.totalDistanceKm != null" class="route-distance">
-              · 총 {{ route.totalDistanceKm }}km
-            </span>
+            <div class="route-title-row">
+              <span class="route-label">이동 순서</span>
+              <span class="route-pill">실시간 경로</span>
+            </div>
+            <div class="route-sequence">{{ plan.map((s) => s.title).join(' → ') }}</div>
+            <div class="route-metrics">
+              <div class="metric-block">
+                <span class="metric-label">총 거리</span>
+                <strong>{{ route?.totalDistanceKm != null ? `${route.totalDistanceKm}km` : '계산 중' }}</strong>
+              </div>
+              <div class="metric-block">
+                <span class="metric-label">총 소요</span>
+                <strong>{{ route?.totalDurationMin != null ? `${route.totalDurationMin}분` : '계산 중' }}</strong>
+              </div>
+            </div>
+            <div v-if="route?.sections?.length" class="section-list">
+              <div v-for="(section, index) in route.sections" :key="`${section.from_content_id}-${section.to_content_id}`" class="section-item">
+                <span class="section-step">{{ index + 1 }}</span>
+                <div class="section-text">
+                  <strong>{{ section.from_title }}</strong>
+                  <span>→</span>
+                  <strong>{{ section.to_title }}</strong>
+                </div>
+                <div class="section-meta">
+                  <span>{{ formatDistance(section.distance_meters) }}</span>
+                  <span>{{ formatDuration(section.duration_seconds) }}</span>
+                </div>
+              </div>
+            </div>
           </div>
 
           <ul class="spot-list">
@@ -43,6 +78,7 @@
                   <CategoryBadge :category="spot.category" />
                 </div>
                 <div class="spot-address">{{ spot.address }}</div>
+                <div v-if="spot.eventStartDate" class="spot-dates">📅 {{ formatEventDates(spot.eventStartDate, spot.eventEndDate) }}</div>
               </div>
               <div class="spot-actions">
                 <button class="icon-btn" type="button" title="위로" :disabled="index === 0" @click="moveSpot(index, index - 1)">▲</button>
@@ -60,6 +96,15 @@
         <KakaoMap :spots="plan" :route="route" numbered />
       </section>
     </div>
+
+    <SaveTripModal
+      :visible="showSaveModal"
+      :spots="plan"
+      @close="showSaveModal = false"
+      @confirm="handleSaveTrip"
+    />
+
+    <Toast :visible="toastVisible" :message="toastMessage" />
   </main>
 </template>
 
@@ -67,14 +112,46 @@
 import { ref, watch } from 'vue'
 import KakaoMap from '@/components/KakaoMap.vue'
 import CategoryBadge from '@/components/CategoryBadge.vue'
+import SaveTripModal from '@/components/SaveTripModal.vue'
+import Toast from '@/components/Toast.vue'
 import { useTravelPlan } from '@/composables/useTravelPlan'
+import { useSavedTrips } from '@/composables/useSavedTrips'
 import { getOptimizedRoute } from '@/services/routesApi'
+import { formatEventDates } from '@/utils/formatEventDate'
 
 const { plan, removeSpot, moveSpot } = useTravelPlan()
+const { save: saveTrip } = useSavedTrips()
 
 const mobileTab = ref('list')
 const dragIndex = ref(null)
 const route = ref(null)
+const showSaveModal = ref(false)
+const toastVisible = ref(false)
+const toastMessage = ref('')
+let toastTimer = null
+
+function handleSaveTrip(title) {
+  saveTrip(title, plan.value)
+  showSaveModal.value = false
+  toastMessage.value = `'${title}' 계획이 저장되었어요.`
+  toastVisible.value = true
+  clearTimeout(toastTimer)
+  toastTimer = setTimeout(() => (toastVisible.value = false), 3000)
+}
+
+function formatDistance(distanceMeters) {
+  if (distanceMeters == null) return ''
+  if (distanceMeters >= 1000) {
+    return `${(distanceMeters / 1000).toFixed(1)}km`
+  }
+  return `${distanceMeters}m`
+}
+
+function formatDuration(durationSeconds) {
+  if (durationSeconds == null) return ''
+  const minutes = Math.round(durationSeconds / 60)
+  return `${minutes}분`
+}
 
 function onDragStart(index) {
   dragIndex.value = index
@@ -105,6 +182,7 @@ watch(plan, fetchRoute, { immediate: true, deep: true })
 
 <style scoped>
 .page {
+  position: relative;
   padding-bottom: 48px;
 }
 .page-bar {
@@ -112,6 +190,24 @@ watch(plan, fetchRoute, { immediate: true, deep: true })
   align-items: center;
   justify-content: space-between;
   padding: 20px 24px 10px;
+}
+.page-bar-actions {
+  display: flex;
+  gap: 8px;
+}
+.list-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+.list-title {
+  font-size: 1rem;
+}
+.list-subtitle {
+  font-size: 0.8rem;
+  color: var(--ink-sub);
+  margin-top: 2px;
 }
 .tabs {
   display: none;
@@ -151,19 +247,105 @@ watch(plan, fetchRoute, { immediate: true, deep: true })
   gap: 14px;
 }
 .route-summary {
-  padding: 12px 14px;
-  background: #fdece0;
-  border-color: transparent;
+  padding: 14px;
+  background: linear-gradient(135deg, #f4fff7 0%, #eefbf2 100%);
+  border: 1px solid #bfe7c9;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.7);
   font-size: 0.85rem;
 }
-.route-label {
-  font-weight: 700;
-  color: var(--accent-dark);
-  margin-right: 8px;
+.route-title-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 8px;
 }
-.route-distance {
-  color: var(--accent-dark);
-  font-weight: 600;
+.route-label {
+  font-weight: 800;
+  color: #1f7a41;
+}
+.route-pill {
+  background: #2ecc71;
+  color: #fff;
+  padding: 3px 8px;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  font-weight: 700;
+}
+.route-sequence {
+  font-weight: 700;
+  color: var(--ink);
+  margin-bottom: 10px;
+  line-height: 1.5;
+}
+.route-metrics {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  margin-bottom: 10px;
+}
+.metric-block {
+  background: rgba(255, 255, 255, 0.85);
+  border-radius: 10px;
+  padding: 8px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.metric-label {
+  font-size: 0.72rem;
+  color: var(--ink-sub);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+.section-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.section-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  background: rgba(255, 255, 255, 0.8);
+  border-radius: 10px;
+  padding: 8px 10px;
+}
+.section-step {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: #2ecc71;
+  color: #fff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.72rem;
+  font-weight: 700;
+  flex-shrink: 0;
+}
+.section-text {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  font-size: 0.78rem;
+}
+.section-text strong {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.section-meta {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 2px;
+  font-size: 0.72rem;
+  color: var(--ink-sub);
+  white-space: nowrap;
 }
 .spot-list {
   list-style: none;
@@ -206,6 +388,11 @@ watch(plan, fetchRoute, { immediate: true, deep: true })
 .spot-address {
   font-size: 0.8rem;
   color: var(--ink-sub);
+}
+.spot-dates {
+  font-size: 0.8rem;
+  color: var(--ink-sub);
+  margin-top: 2px;
 }
 .spot-actions {
   display: flex;

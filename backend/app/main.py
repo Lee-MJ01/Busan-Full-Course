@@ -5,6 +5,7 @@ from fastapi import FastAPI, Depends, HTTPException, Query
 from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy.orm import Session
 from app.routers.places import router as places_router
+from app.routers.routes import router as routes_router
 from app.routers.chat import router as chat_router
 import sys
 from pathlib import Path
@@ -26,6 +27,12 @@ app = FastAPI(
     version="0.1.0"
 )
 
+import os
+
+print(
+    "카카오 키 로드 여부:",
+    bool(os.getenv("KAKAO_MOBILITY_REST_API_KEY")),
+)
 
 # CORS 미들웨어 설정
 # 개발 환경: "*" 허용
@@ -46,6 +53,9 @@ app.include_router(
     chat_router
 )
 
+app.include_router(
+    routes_router
+)
 
 @app.get("/api/posts", response_model=list[PostListResponse])
 def list_posts(

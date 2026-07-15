@@ -2,9 +2,17 @@
   <main class="page">
     <div class="page-bar container">
       <h1>지도 탐색</h1>
-      <RouterLink to="/plan" class="btn btn-accent btn-sm">
-        이번 계획 {{ plan.length }}곳 담기 →
-      </RouterLink>
+      <div class="page-bar-actions">
+        <button
+          v-if="plan.length"
+          class="btn btn-outline btn-sm"
+          type="button"
+          @click="handleReset"
+        >초기화</button>
+        <RouterLink to="/plan" class="btn btn-accent btn-sm">
+          이번 계획 {{ plan.length }}곳 담기 →
+        </RouterLink>
+      </div>
     </div>
 
     <div class="map-wrap">
@@ -33,6 +41,8 @@
           <CategoryBadge :category="selected.category" />
           <h3 class="spot-title">{{ selected.title }}</h3>
           <p class="spot-address">{{ selected.address }}</p>
+          <p v-if="isFestival(selected) && festivalDatesLoading" class="spot-dates">일정 불러오는 중...</p>
+          <p v-else-if="selected.eventStartDate" class="spot-dates">📅 {{ formatEventDates(selected.eventStartDate, selected.eventEndDate) }}</p>
           <button
             class="btn btn-sm"
             :class="isInPlan(selected.id) ? 'btn-outline added' : 'btn-primary'"
@@ -60,16 +70,20 @@ import KakaoMap from '@/components/KakaoMap.vue'
 import CategoryBadge from '@/components/CategoryBadge.vue'
 import Toast from '@/components/Toast.vue'
 import { CATEGORIES } from '@/constants/categories'
-import { getSpots } from '@/services/spotsApi'
+import { getSpot, getSpots } from '@/services/spotsApi'
 import { useTravelPlan } from '@/composables/useTravelPlan'
+import { formatEventDates } from '@/utils/formatEventDate'
 
-const { plan, addSpot, isInPlan } = useTravelPlan()
+const FESTIVAL_CATEGORY = '축제공연행사'
+
+const { plan, addSpot, isInPlan, clearPlan } = useTravelPlan()
 
 const spots = ref([])
 const loading = ref(false)
 const error = ref('')
 const activeCategories = ref(new Set())
 const selected = ref(null)
+const festivalDatesLoading = ref(false)
 const toastVisible = ref(false)
 const toastMessage = ref('')
 let toastTimer = null
@@ -85,8 +99,31 @@ function toggleCategory(id) {
   activeCategories.value = next
 }
 
-function selectSpot(spot) {
+function isFestival(spot) {
+  return spot?.category === FESTIVAL_CATEGORY
+}
+
+async function selectSpot(spot) {
   selected.value = spot
+
+  if (!isFestival(spot) || spot.eventStartDate) return
+
+  festivalDatesLoading.value = true
+  try {
+    const detail = await getSpot(spot.contentId)
+    if (selected.value?.contentId === spot.contentId) {
+      selected.value = { ...selected.value, ...detail }
+    }
+  } catch (e) {
+    console.error(e)
+  } finally {
+    festivalDatesLoading.value = false
+  }
+}
+
+function handleReset() {
+  if (!window.confirm('담아둔 장소를 모두 비울까요?')) return
+  clearPlan()
 }
 
 function handleAdd(spot) {
@@ -123,6 +160,11 @@ onMounted(fetchSpots)
   align-items: center;
   justify-content: space-between;
   padding: 20px 24px;
+}
+.page-bar-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
 }
 .map-wrap {
   position: relative;
@@ -183,6 +225,11 @@ onMounted(fetchSpots)
 .spot-address {
   font-size: 0.8rem;
   margin-bottom: 12px;
+}
+.spot-dates {
+  font-size: 0.8rem;
+  color: var(--ink-sub);
+  margin: -4px 0 12px;
 }
 .added {
   color: var(--primary);

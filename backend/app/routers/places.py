@@ -1,6 +1,7 @@
 import sqlite3
 
 from fastapi import APIRouter, Depends, HTTPException, Query
+
 from app.database import get_db
 
 from app.services.plan_item_service import PlanItemService
@@ -20,10 +21,12 @@ from app.services.place_service import (
     row_to_place_summary,
 )
 
+
 router = APIRouter(
     prefix="/api/places",
     tags=["places"],
 )
+
 
 @router.get(
     "",
@@ -198,34 +201,59 @@ def search_places(
     summary="부산 관광 장소 상세 조회",
 )
 def get_place(
-    content_id: str,
-    db: sqlite3.Connection = Depends(get_db),
+        content_id: str,
+        db: sqlite3.Connection = Depends(get_db),
 ) -> PlaceDetail:
     row = db.execute(
         """
         SELECT
-            content_id,
-            content_type_id,
-            category,
-            title,
-            address1,
-            address2,
-            zipcode,
-            telephone,
-            longitude,
-            latitude,
-            map_level,
-            legal_dong_sigungu_cd,
-            category1,
-            category2,
-            category3,
-            class_system1,
-            class_system2,
-            class_system3,
-            first_image,
-            first_image_thumbnail
-        FROM tourism_places
-        WHERE content_id = ?
+            p.content_id,
+            p.content_type_id,
+            p.category,
+            p.title,
+            p.address1,
+            p.address2,
+            p.zipcode,
+            p.telephone,
+            p.longitude,
+            p.latitude,
+            p.map_level,
+            p.legal_dong_sigungu_cd,
+            p.category1,
+            p.category2,
+            p.category3,
+            p.class_system1,
+            p.class_system2,
+            p.class_system3,
+            p.first_image,
+            p.first_image_thumbnail,
+
+            f.content_id AS festival_content_id,
+            f.event_start_date,
+            f.event_end_date,
+            f.event_place,
+            f.play_time,
+            f.program,
+            f.sub_event,
+            f.sponsor1,
+            f.sponsor1_tel,
+            f.sponsor2,
+            f.sponsor2_tel,
+            f.event_homepage,
+            f.booking_place,
+            f.age_limit,
+            f.festival_grade,
+            f.place_info,
+            f.spend_time_festival,
+            f.discount_info_festival,
+            f.use_time_festival
+
+        FROM tourism_places AS p
+
+                 LEFT JOIN festival_details AS f
+                           ON f.content_id = p.content_id
+
+        WHERE p.content_id = ?
         """,
         (content_id,),
     ).fetchone()
@@ -251,8 +279,8 @@ def get_place(
     summary="장소명으로 장소 조회",
 )
 def find_places_by_titles(
-    request: PlanItemRequest,
-    db: sqlite3.Connection = Depends(get_db),
+        request: PlanItemRequest,
+        db: sqlite3.Connection = Depends(get_db),
 ):
 
     service = PlanItemService(db)
@@ -260,7 +288,6 @@ def find_places_by_titles(
     return service.create_plan_items(
         request.titles
     )
-
 
 def validate_map_bounds(
     min_lat: float | None,
