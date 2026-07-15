@@ -121,3 +121,8 @@ class RouteResponse(BaseModel):
     coordinates: list[tuple[float, float]] = Field(
         description="[경도, 위도] 형태의 경로 좌표 목록",
     )
+
+    excluded_places: list[RoutePlaceResponse] = Field(
+        default_factory=list,
+        description="차량으로 접근 가능한 도로가 없어 경로 계산에서 제외된 장소",
+    )

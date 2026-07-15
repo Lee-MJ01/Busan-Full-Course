@@ -43,6 +43,22 @@ class RouteProviderError(RouteServiceError):
         self.status_code = status_code
 
 
+class RouteWaypointUnreachableError(RouteProviderError):
+    """특정 경유지 주변에서 도로를 찾지 못해 실패한 경우 (해당 지점만 빼고 재시도 가능)."""
+
+
+# 경유지 자체가 차량 도로에서 접근 불가능할 때 카카오가 내려주는 실패 메시지 패턴.
+# (등대, 전망대, 섬 등 정확한 좌표가 도로에서 멀리 떨어진 지점에서 발생)
+UNREACHABLE_WAYPOINT_MESSAGE_KEYWORDS = (
+    "도로를 탐색할 수 없",
+    "인근 도로",
+    "경유지 반경",
+)
+
+# 한 번에 여러 지점이 동시에 문제일 수 있으므로 순차 제외 재시도 횟수에 상한을 둔다.
+MAX_UNREACHABLE_RETRIES = 10
+
+
 def get_kakao_rest_api_key() -> str:
     key = os.getenv("KAKAO_MOBILITY_REST_API_KEY")
 
@@ -74,33 +90,27 @@ def place_to_kakao_point(
 
 
 def build_kakao_request_body(
-    route_request: RouteRequest,
-) -> tuple[
-    dict[str, Any],
-    list[RoutePlaceRequest],
-]:
-    ordered_places = sort_places(route_request.places)
-
+    ordered_places: list[RoutePlaceRequest],
+    priority: str,
+) -> dict[str, Any]:
     origin = ordered_places[0]
     destination = ordered_places[-1]
     waypoints = ordered_places[1:-1]
 
-    request_body = {
+    return {
         "origin": place_to_kakao_point(origin),
         "destination": place_to_kakao_point(destination),
         "waypoints": [
             place_to_kakao_point(place)
             for place in waypoints
         ],
-        "priority": route_request.priority,
+        "priority": priority,
         "car_fuel": "GASOLINE",
         "car_hipass": False,
         "alternatives": False,
         "road_details": False,
         "summary": False,
     }
-
-    return request_body, ordered_places
 
 
 def extract_route_coordinates(
@@ -187,6 +197,7 @@ def build_section_responses(
 def build_route_response(
     route: dict[str, Any],
     ordered_places: list[RoutePlaceRequest],
+    excluded_places: list[RoutePlaceRequest],
 ) -> RouteResponse:
     summary = route.get("summary")
 
@@ -238,16 +249,35 @@ def build_route_response(
             ordered_places,
         ),
         coordinates=coordinates,
+        excluded_places=[
+            RoutePlaceResponse(
+                content_id=place.content_id,
+                title=place.title,
+                latitude=place.latitude,
+                longitude=place.longitude,
+                visit_order=place.visit_order,
+            )
+            for place in excluded_places
+        ],
     )
 
 
-async def request_kakao_route(
-    route_request: RouteRequest,
-) -> RouteResponse:
-    api_key = get_kakao_rest_api_key()
+def is_unreachable_waypoint_message(message: str) -> bool:
+    return any(
+        keyword in message
+        for keyword in UNREACHABLE_WAYPOINT_MESSAGE_KEYWORDS
+    )
 
-    request_body, ordered_places = (
-        build_kakao_request_body(route_request)
+
+async def call_kakao_directions(
+    client: httpx.AsyncClient,
+    api_key: str,
+    ordered_places: list[RoutePlaceRequest],
+    priority: str,
+) -> dict[str, Any]:
+    request_body = build_kakao_request_body(
+        ordered_places,
+        priority,
     )
 
     headers = {
@@ -256,14 +286,11 @@ async def request_kakao_route(
     }
 
     try:
-        async with httpx.AsyncClient(
-            timeout=REQUEST_TIMEOUT_SECONDS,
-        ) as client:
-            response = await client.post(
-                KAKAO_WAYPOINTS_URL,
-                headers=headers,
-                json=request_body,
-            )
+        response = await client.post(
+            KAKAO_WAYPOINTS_URL,
+            headers=headers,
+            json=request_body,
+        )
 
     except httpx.TimeoutException as exc:
         raise RouteProviderError(
@@ -310,11 +337,89 @@ async def request_kakao_route(
             "길찾기에 실패했습니다.",
         )
 
+        if is_unreachable_waypoint_message(result_message):
+            raise RouteWaypointUnreachableError(
+                f"카카오 길찾기 실패: {result_message}"
+            )
+
         raise RouteProviderError(
             f"카카오 길찾기 실패: {result_message}"
         )
 
-    return build_route_response(
-        route,
-        ordered_places,
+    return route
+
+
+async def request_kakao_route(
+    route_request: RouteRequest,
+) -> RouteResponse:
+    api_key = get_kakao_rest_api_key()
+    ordered_places = sort_places(route_request.places)
+
+    async with httpx.AsyncClient(
+        timeout=REQUEST_TIMEOUT_SECONDS,
+    ) as client:
+        try:
+            route = await call_kakao_directions(
+                client,
+                api_key,
+                ordered_places,
+                route_request.priority,
+            )
+
+            return build_route_response(
+                route,
+                ordered_places,
+                excluded_places=[],
+            )
+
+        except RouteWaypointUnreachableError:
+            return await retry_excluding_unreachable_waypoint(
+                client,
+                api_key,
+                ordered_places,
+                route_request.priority,
+            )
+
+
+async def retry_excluding_unreachable_waypoint(
+    client: httpx.AsyncClient,
+    api_key: str,
+    ordered_places: list[RoutePlaceRequest],
+    priority: str,
+) -> RouteResponse:
+    # 카카오 응답만으로는 어떤 경유지가 문제인지 알 수 없으므로,
+    # 한 지점씩 제외해보며 도로 탐색이 가능한 조합을 찾는다.
+    attempts = min(
+        len(ordered_places),
+        MAX_UNREACHABLE_RETRIES,
+    )
+
+    for index in range(attempts):
+        candidate = (
+            ordered_places[:index]
+            + ordered_places[index + 1:]
+        )
+
+        if len(candidate) < 2:
+            continue
+
+        try:
+            route = await call_kakao_directions(
+                client,
+                api_key,
+                candidate,
+                priority,
+            )
+
+            return build_route_response(
+                route,
+                candidate,
+                excluded_places=[ordered_places[index]],
+            )
+
+        except RouteWaypointUnreachableError:
+            continue
+
+    raise RouteWaypointUnreachableError(
+        "일부 경유지 주변에서 도로를 찾을 수 없어 길찾기에 실패했습니다."
     )

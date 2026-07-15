@@ -1,17 +1,19 @@
-// 팀 API 명세서 기준: POST /api/chat (관광지 추천, 축제, 게시글 검색 등 의도 분석 후 응답)
+// POST /api/chat — 자유 대화가 아니라 고정된 type(여행 일정 / 주변 관광지 / 근처 축제 / 구단위 관광지) 기반 추천.
+// 백엔드(app/schemas/chat.py)는 { type, message, latitude?, longitude?, district? } 를 받아
+// { type, answer, places, days } 를 반환한다. travel_plan은 days(일자별 장소), 나머지는 places(장소 목록)로 채워진다.
 
 const BASE = import.meta.env.VITE_API_BASE_URL || '/api'
 
-export async function sendChatMessage(message) {
+export async function sendChatMessage({ type, message, latitude, longitude, district } = {}) {
   const res = await fetch(`${BASE}/chat`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ message }),
+    body: JSON.stringify({ type, message, latitude, longitude, district }),
   })
 
   if (!res.ok) {
     throw new Error(`챗봇 응답에 실패했습니다. (${res.status})`)
   }
 
-  return res.json() // { intent, answer, recommendations }
+  return res.json() // { type, answer, places, days }
 }

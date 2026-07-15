@@ -59,6 +59,9 @@
                 </div>
               </div>
             </div>
+            <p v-if="route?.excludedPlaces?.length" class="route-excluded">
+              🚧 {{ route.excludedPlaces.map((p) => p.title).join(', ') }}은(는) 차량으로 접근 가능한 도로가 없어 경로에서 제외됐어요.
+            </p>
           </div>
 
           <ul class="spot-list">
@@ -346,6 +349,13 @@ watch(plan, fetchRoute, { immediate: true, deep: true })
   font-size: 0.72rem;
   color: var(--ink-sub);
   white-space: nowrap;
+}
+.route-excluded {
+  font-size: 0.75rem;
+  color: var(--accent-dark);
+  background: rgba(255, 255, 255, 0.8);
+  border-radius: 8px;
+  padding: 6px 10px;
 }
 .spot-list {
   list-style: none;
