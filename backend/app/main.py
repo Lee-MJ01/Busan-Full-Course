@@ -8,6 +8,7 @@ from app.routers.places import router as places_router
 import sys
 from pathlib import Path
 from app.routers.routes import router as routes_router
+from app.routers.chat import router as chat_router
 
 
 # 부모 디렉토리를 Python 경로에 추가
@@ -48,6 +49,7 @@ app.add_middleware(
 
 app.include_router(places_router)
 app.include_router(routes_router)
+app.include_router(chat_router)
 
 @app.get("/api/posts", response_model=list[PostListResponse])
 def list_posts(
