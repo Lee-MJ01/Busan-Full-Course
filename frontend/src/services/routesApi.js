@@ -62,6 +62,10 @@ export async function getRoute(spots) {
     coordinates: Array.isArray(data.coordinates)
       ? data.coordinates.map(([longitude, latitude]) => [longitude, latitude])
       : [],
+    excludedPlaces: (data.excluded_places || []).map((place) => ({
+      contentId: place.content_id,
+      title: place.title,
+    })),
   };
 }
 
