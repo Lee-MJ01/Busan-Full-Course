@@ -1,16 +1,17 @@
 # 데이터베이스 연결 및 SQLAlchemy 설정
 # 역할: SQLite DB 연결, 세션 관리
 
-import os
+from pathlib import Path
+
 from sqlalchemy import create_engine
 from sqlalchemy.orm import declarative_base, sessionmaker
-from dotenv import load_dotenv
 
-# .env 파일 로드
-load_dotenv()
+BASE_DIR = Path(__file__).resolve().parent.parent
+DATA_DIR = BASE_DIR / "data"
+DATA_DIR.mkdir(parents=True, exist_ok=True)
 
-# .env에서 DATABASE_URL 읽기, 기본값: sqlite:///./Busan Full-Course.db
-DATABASE_URL = os.getenv("DATABASE_URL", "sqlite:///./Busan Full-Course.db")
+DB_PATH = DATA_DIR / "posts.db"
+DATABASE_URL = f"sqlite:///{DB_PATH.resolve().as_posix()}"
 
 # SQLite 연결 설정 (check_same_thread=False는 SQLite의 멀티스레드 제약 해제)
 engine = create_engine(
