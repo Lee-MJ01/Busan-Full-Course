@@ -284,7 +284,7 @@ function handleAddRecommendation(rec) {
   max-width: 88%;
 }
 .bubble.bot {
-  background: var(--bg);
+  background: var(--bg-muted);
   color: var(--ink);
   align-self: flex-start;
 }

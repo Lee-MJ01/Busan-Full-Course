@@ -1,5 +1,6 @@
 :root {
-  --bg: #f4f7fa;
+  --bg: #ffffff;
+  --bg-muted: #f5f7fa;
   --surface: #ffffff;
   --ink: #0b1220;
   --ink-sub: #5b6472;
